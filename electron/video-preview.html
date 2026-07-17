@@ -1,0 +1,1889 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pré-Visualização da Mídia e Ajustes Prévios (Ainda sem áudio e sem exibição na segunda tela segundária)</title>
+    <style>
+      @font-face {
+        font-family: 'Poppins';
+        src: url('../src/assets/fonts/poppins/Poppins-700.woff2') format('woff2');
+        font-weight: 700;
+        font-style: normal;
+      }
+
+      @font-face {
+        font-family: 'Poppins';
+        src: url('../src/assets/fonts/poppins/Poppins-800.woff2') format('woff2');
+        font-weight: 800;
+        font-style: normal;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+      }
+
+      body {
+        display: grid;
+        grid-template-rows: 1fr auto auto auto auto;
+        font-family: 'Poppins', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      }
+
+      .preview-stage {
+        position: relative;
+        min-height: 0;
+        background: #000;
+        overflow: hidden;
+      }
+
+      video,
+      img.preview-media {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        background: #000;
+        object-fit: contain;
+      }
+
+      video.is-hidden,
+      .preview-media.is-hidden {
+        display: none;
+      }
+
+      .preview-footer {
+        padding: 8px 12px;
+        color: rgba(244, 240, 232, 0.76);
+        background: rgba(10, 12, 14, 0.96);
+        font-size: 12px;
+        font-weight: 700;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .preview-controls {
+        display: grid;
+        grid-template-columns: auto auto 1fr auto;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 12px;
+        background: rgba(10, 12, 14, 0.98);
+      }
+
+      .preview-adjustments {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto auto;
+        gap: 12px;
+        align-items: end;
+        padding: 10px 12px 12px;
+        background: rgba(10, 12, 14, 0.98);
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+      }
+
+      .preview-adjustment {
+        display: grid;
+        gap: 6px;
+      }
+
+      .preview-adjustment-label {
+        color: rgba(244, 240, 232, 0.76);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .preview-adjustment-input {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .preview-adjustment-input input {
+        width: 100%;
+        accent-color: #ff9e54;
+      }
+
+      .preview-adjustment-value {
+        min-width: 42px;
+        color: rgba(244, 240, 232, 0.84);
+        font-size: 12px;
+        font-weight: 700;
+        text-align: right;
+      }
+
+      .preview-rotate-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 32px;
+        width: auto;
+        padding: 6px 12px;
+        border: 0;
+        border-radius: 16px;
+        color: #f4f0e8;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        align-self: start;
+      }
+
+      .preview-rotate-btn:hover {
+        background: rgba(255, 255, 255, 0.16);
+        border-color: rgba(255, 255, 255, 0.24);
+        transform: scale(1.02);
+      }
+
+      .preview-rotate-btn:active {
+        transform: scale(0.98);
+      }
+
+      .rotate-icon {
+        width: 14px;
+        height: 14px;
+        transition: transform 0.3s ease;
+      }
+
+      .preview-rotate-btn:hover .rotate-icon {
+        transform: rotate(90deg);
+      }
+
+      .preview-reset-all-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 32px;
+        width: 100%;
+        min-width: 80px;
+        padding: 6px 12px;
+        border: 0;
+        border-radius: 8px;
+        color: #f4f0e8;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+
+      .preview-reset-all-btn:hover {
+        background: rgba(239, 68, 68, 0.15);
+        border-color: rgba(239, 68, 68, 0.3);
+        color: #ff8888;
+      }
+
+      .preview-reset-all-btn:active {
+        transform: scale(0.98);
+      }
+
+      .preview-text-toggle-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 32px;
+        padding: 6px 14px;
+        border-radius: 8px;
+        color: #f4f0e8;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+
+      .preview-text-toggle-btn.is-active {
+        color: #120d08;
+        background: linear-gradient(135deg, #f0c57b, #e87237);
+        border-color: transparent;
+      }
+
+      .preview-crop-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        pointer-events: none;
+      }
+
+      .preview-crop-overlay.is-hidden {
+        display: none;
+      }
+
+      .preview-text-box {
+        position: absolute;
+        z-index: 5;
+        pointer-events: auto;
+        box-sizing: border-box;
+        min-width: 0;
+        min-height: 0;
+        padding: 12px 14px;
+        border: 2px solid rgba(255, 244, 214, 0.88);
+        border-radius: 10px;
+        color: #ffffff;
+        background: rgba(0, 0, 0, 0.72);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+        transform: translate(-50%, -50%);
+      }
+
+      .preview-text-box.is-hidden,
+      .preview-text-toolbar.is-hidden {
+        display: none;
+      }
+
+      .preview-text-content {
+        width: 100%;
+        height: 100%;
+        min-width: 0;
+        min-height: 0;
+        outline: none;
+        font-size: 26px;
+        line-height: 1.2;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        overflow: hidden;
+      }
+
+      .preview-text-move-handle {
+        position: absolute;
+        left: 8px;
+        top: -34px;
+        z-index: 4;
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        display: grid;
+        place-items: center;
+        color: #120d08;
+        background: rgba(240, 197, 123, 0.96);
+        cursor: grab;
+        user-select: none;
+      }
+
+      .preview-text-move-handle svg {
+        width: 17px;
+        height: 17px;
+        display: block;
+      }
+
+      .preview-text-move-handle:active {
+        cursor: grabbing;
+      }
+
+      .preview-text-toolbar {
+        position: absolute;
+        z-index: 6;
+        pointer-events: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        max-width: calc(100% - 24px);
+        padding: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 12px;
+        background: rgba(10, 12, 14, 0.94);
+        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.36);
+        transform: translate(-50%, calc(-100% - 72px));
+      }
+
+      .preview-text-toolbar select,
+      .preview-text-toolbar input[type='number'],
+      .preview-text-toolbar input[type='range'] {
+        accent-color: #ff9e54;
+      }
+
+      .preview-text-toolbar select,
+      .preview-text-toolbar input[type='number'] {
+        max-width: 132px;
+        color: #f4f0e8;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 8px;
+        padding: 6px 8px;
+        font: inherit;
+      }
+
+      .preview-text-size {
+        width: 64px;
+      }
+
+      .preview-text-align-btn {
+        width: 34px;
+        height: 30px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 8px;
+        color: #f4f0e8;
+        background: rgba(255, 255, 255, 0.08);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+      }
+
+      .preview-text-align-btn:hover {
+        background: rgba(255, 255, 255, 0.14);
+      }
+
+      .preview-text-align-btn svg {
+        width: 20px;
+        height: 20px;
+        display: none;
+      }
+
+      .preview-text-align-btn[data-align='left'] .preview-text-align-left,
+      .preview-text-align-btn[data-align='center'] .preview-text-align-center,
+      .preview-text-align-btn[data-align='right'] .preview-text-align-right {
+        display: block;
+      }
+
+      .preview-text-style-btn {
+        width: 30px;
+        height: 30px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 8px;
+        color: #f4f0e8;
+        background: rgba(255, 255, 255, 0.08);
+        font-weight: 900;
+        cursor: pointer;
+      }
+
+      .preview-text-style-btn.is-active {
+        color: #120d08;
+        background: #f0c57b;
+      }
+
+      .preview-text-color {
+        width: 32px;
+        height: 30px;
+        padding: 0;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+      }
+
+      .preview-text-opacity {
+        width: 92px;
+      }
+
+      .preview-text-resize-handle {
+        position: absolute;
+        z-index: 2;
+      }
+
+      .preview-text-resize-top,
+      .preview-text-resize-bottom {
+        left: 12px;
+        right: 12px;
+        height: 16px;
+        cursor: ns-resize;
+      }
+
+      .preview-text-resize-top {
+        top: -6px;
+      }
+
+      .preview-text-resize-bottom {
+        bottom: -6px;
+      }
+
+      .preview-text-resize-left,
+      .preview-text-resize-right {
+        top: 12px;
+        bottom: 12px;
+        width: 16px;
+        cursor: ew-resize;
+      }
+
+      .preview-text-resize-left {
+        left: -6px;
+      }
+
+      .preview-text-resize-right {
+        right: -6px;
+      }
+
+      .preview-text-resize-top-left,
+      .preview-text-resize-top-right,
+      .preview-text-resize-bottom-right,
+      .preview-text-resize-bottom-left {
+        width: 18px;
+        height: 18px;
+      }
+
+      .preview-text-resize-top-left {
+        left: -8px;
+        top: -8px;
+        cursor: nwse-resize;
+      }
+
+      .preview-text-resize-top-right {
+        right: -8px;
+        top: -8px;
+        cursor: nesw-resize;
+      }
+
+      .preview-text-resize-bottom-right {
+        right: -8px;
+        bottom: -8px;
+        cursor: nwse-resize;
+      }
+
+      .preview-text-resize-bottom-left {
+        left: -8px;
+        bottom: -8px;
+        cursor: nesw-resize;
+      }
+
+      .preview-crop-mask {
+        position: absolute;
+        background: rgba(0, 0, 0, 0.52);
+      }
+
+      .preview-crop-frame {
+        position: absolute;
+        box-sizing: border-box;
+        pointer-events: auto;
+        border: 5px solid rgba(240, 197, 123, 0.98);
+        box-shadow:
+          inset 0 0 0 1px rgba(255, 244, 214, 0.28),
+          0 0 0 1px rgba(255, 255, 255, 0.22),
+          0 0 28px rgba(240, 197, 123, 0.24);
+      }
+
+      .preview-crop-move-surface {
+        position: absolute;
+        inset: 14px;
+        border-radius: 8px;
+        cursor: grab;
+      }
+
+      .preview-crop-move-surface:active {
+        cursor: grabbing;
+      }
+
+      .preview-crop-handle {
+        position: absolute;
+        pointer-events: auto;
+        z-index: 2;
+      }
+
+      .preview-crop-corner {
+        width: 22px;
+        height: 22px;
+        border-radius: 7px;
+        border: 2px solid rgba(255, 244, 214, 0.92);
+        background: rgba(240, 197, 123, 0.32);
+        box-shadow: 0 0 12px rgba(240, 197, 123, 0.24);
+      }
+
+      .preview-crop-handle-top,
+      .preview-crop-handle-bottom {
+        left: 10px;
+        right: 10px;
+        height: 26px;
+        cursor: ns-resize;
+      }
+
+      .preview-crop-handle-top {
+        top: -13px;
+      }
+
+      .preview-crop-handle-bottom {
+        bottom: -13px;
+      }
+
+      .preview-crop-handle-left,
+      .preview-crop-handle-right {
+        top: 10px;
+        bottom: 10px;
+        width: 26px;
+        cursor: ew-resize;
+      }
+
+      .preview-crop-handle-left {
+        left: -13px;
+      }
+
+      .preview-crop-handle-right {
+        right: -13px;
+      }
+
+      .preview-crop-handle-top-left {
+        left: -11px;
+        top: -11px;
+        cursor: nwse-resize;
+      }
+
+      .preview-crop-handle-top-right {
+        right: -11px;
+        top: -11px;
+        cursor: nesw-resize;
+      }
+
+      .preview-crop-handle-bottom-right {
+        right: -11px;
+        bottom: -11px;
+        cursor: nwse-resize;
+      }
+
+      .preview-crop-handle-bottom-left {
+        left: -11px;
+        bottom: -11px;
+        cursor: nesw-resize;
+      }
+
+      .preview-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 32px;
+        padding: 0;
+        border: 0;
+        border-radius: 8px;
+        color: #120d08;
+        background: linear-gradient(135deg, #65e884, #27bd58);
+        font-size: 12px;
+        font-weight: 900;
+        cursor: pointer;
+        transition: transform 0.2s ease, filter 0.2s ease, opacity 0.2s ease;
+      }
+
+      .preview-button:hover:not(:disabled) {
+        transform: translateY(-1px);
+        filter: brightness(1.04);
+      }
+
+      .preview-button:active:not(:disabled) {
+        transform: translateY(1px);
+      }
+
+      .preview-button.is-playing {
+        background: linear-gradient(135deg, #ff7f7f, #e23636);
+      }
+
+      .preview-button:disabled {
+        opacity: 0.42;
+        cursor: not-allowed;
+        filter: grayscale(0.45);
+      }
+
+      .preview-button-icon {
+        width: 15px;
+        height: 15px;
+        fill: currentColor;
+        flex: 0 0 auto;
+      }
+
+      .preview-projector-container {
+        padding: 10px 12px;
+        background: rgba(10, 12, 14, 0.98);
+        display: flex;
+        justify-content: center;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+      }
+
+      .projector-main-button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        max-width: 320px;
+        height: 44px;
+        border: 0;
+        border-radius: 22px;
+        color: #120d08;
+        background: linear-gradient(135deg, #f0c57b, #e87237);
+        font-size: 14px;
+        font-weight: 800;
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(232, 114, 55, 0.24);
+        transition: all 0.2s ease;
+      }
+
+      .projector-main-button:hover:not(:disabled) {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 16px rgba(232, 114, 55, 0.35);
+      }
+
+      .projector-main-button:active:not(:disabled) {
+        transform: translateY(1px);
+      }
+
+      .projector-main-button.is-active {
+        background: linear-gradient(135deg, #ff7f7f, #e23636);
+        box-shadow: 0 4px 12px rgba(226, 54, 54, 0.24);
+      }
+
+      .projector-main-button:disabled {
+        opacity: 0.42;
+        cursor: not-allowed;
+        filter: grayscale(0.5);
+      }
+
+      .preview-projector-icon {
+        width: 24px;
+        height: 24px;
+        object-fit: contain;
+      }
+
+      .preview-menu {
+        position: fixed;
+        z-index: 50;
+        min-width: 230px;
+        width: max-content;
+        max-width: min(320px, calc(100vw - 20px));
+        padding: 10px;
+        border-radius: 14px;
+        background: rgba(12, 14, 18, 0.98);
+        box-shadow: 0 22px 48px rgba(0, 0, 0, 0.42);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        display: grid;
+        gap: 6px;
+      }
+
+      .preview-menu[hidden] {
+        display: none;
+      }
+
+      .preview-menu-title,
+      .preview-menu-empty {
+        padding: 8px 12px;
+        color: rgba(244, 240, 232, 0.62);
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .preview-menu-empty {
+        color: rgba(244, 240, 232, 0.48);
+        letter-spacing: 0;
+        text-transform: none;
+      }
+
+      .preview-menu-item {
+        width: 100%;
+        border: 0;
+        border-radius: 8px;
+        padding: 10px 12px;
+        text-align: left;
+        color: #f4f0e8;
+        background: transparent;
+        font-size: 0.8rem;
+        font-weight: 700;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background-color 140ms ease;
+      }
+
+      .preview-menu-item:hover,
+      .preview-menu-item:focus-visible {
+        background: rgba(255, 255, 255, 0.08);
+        outline: none;
+      }
+
+      .preview-progress {
+        width: 100%;
+        accent-color: #ff9e54;
+      }
+
+      .preview-time {
+        min-width: 46px;
+        color: rgba(244, 240, 232, 0.78);
+        font-size: 12px;
+        font-weight: 800;
+      }
+
+      .preview-time-start {
+        text-align: left;
+      }
+
+      .preview-time-end {
+        text-align: right;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="preview-stage" class="preview-stage">
+      <video id="preview-video" muted playsinline preload="auto"></video>
+      <img id="preview-image" class="preview-media is-hidden" alt="" />
+      <div id="preview-crop-overlay" class="preview-crop-overlay is-hidden">
+        <div id="preview-crop-mask-top" class="preview-crop-mask"></div>
+        <div id="preview-crop-mask-right" class="preview-crop-mask"></div>
+        <div id="preview-crop-mask-bottom" class="preview-crop-mask"></div>
+        <div id="preview-crop-mask-left" class="preview-crop-mask"></div>
+        <div id="preview-crop-frame" class="preview-crop-frame">
+          <div class="preview-crop-move-surface" data-edge="move"></div>
+          <div class="preview-crop-handle preview-crop-corner preview-crop-handle-top-left" data-edge="top-left"></div>
+          <div class="preview-crop-handle preview-crop-handle-top" data-edge="top"></div>
+          <div class="preview-crop-handle preview-crop-corner preview-crop-handle-top-right" data-edge="top-right"></div>
+          <div class="preview-crop-handle preview-crop-handle-right" data-edge="right"></div>
+          <div class="preview-crop-handle preview-crop-corner preview-crop-handle-bottom-right" data-edge="bottom-right"></div>
+          <div class="preview-crop-handle preview-crop-handle-bottom" data-edge="bottom"></div>
+          <div class="preview-crop-handle preview-crop-corner preview-crop-handle-bottom-left" data-edge="bottom-left"></div>
+          <div class="preview-crop-handle preview-crop-handle-left" data-edge="left"></div>
+        </div>
+        <div id="preview-text-box" class="preview-text-box is-hidden">
+          <div id="preview-text-move-handle" class="preview-text-move-handle" title="Mover caixa de texto" aria-label="Mover caixa de texto">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M12 2 8.2 5.8h2.6v4.4h2.4V5.8h2.6L12 2Zm0 20 3.8-3.8h-2.6v-4.4h-2.4v4.4H8.2L12 22ZM2 12l3.8 3.8v-2.6h4.4v-2.4H5.8V8.2L2 12Zm20 0-3.8-3.8v2.6h-4.4v2.4h4.4v2.6L22 12Zm-10 2.1a2.1 2.1 0 1 0 0-4.2 2.1 2.1 0 0 0 0 4.2Z" />
+            </svg>
+          </div>
+          <div id="preview-text-content" class="preview-text-content" contenteditable="true" spellcheck="false">Texto</div>
+          <div class="preview-text-resize-handle preview-text-resize-top-left" data-text-resize="top-left"></div>
+          <div class="preview-text-resize-handle preview-text-resize-top" data-text-resize="top"></div>
+          <div class="preview-text-resize-handle preview-text-resize-top-right" data-text-resize="top-right"></div>
+          <div class="preview-text-resize-handle preview-text-resize-right" data-text-resize="right"></div>
+          <div class="preview-text-resize-handle preview-text-resize-bottom-right" data-text-resize="bottom-right"></div>
+          <div class="preview-text-resize-handle preview-text-resize-bottom" data-text-resize="bottom"></div>
+          <div class="preview-text-resize-handle preview-text-resize-bottom-left" data-text-resize="bottom-left"></div>
+          <div class="preview-text-resize-handle preview-text-resize-left" data-text-resize="left"></div>
+        </div>
+        <div id="preview-text-toolbar" class="preview-text-toolbar is-hidden">
+          <select id="preview-text-font" title="Fonte" aria-label="Fonte">
+            <option value="Poppins">Poppins</option>
+            <option value="Arial">Arial</option>
+            <option value="Georgia">Georgia</option>
+            <option value="Tahoma">Tahoma</option>
+            <option value="Verdana">Verdana</option>
+          </select>
+          <input id="preview-text-size" class="preview-text-size" type="number" min="14" max="96" step="1" value="32" title="Tamanho da fonte" aria-label="Tamanho da fonte" />
+          <button id="preview-text-align" class="preview-text-align-btn" type="button" data-align="left" title="Alinhamento: Esquerda" aria-label="Alinhamento: Esquerda">
+            <svg class="preview-text-align-left" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M4 5h16v2.4H4V5Zm0 4.8h11.8v2.4H4V9.8Zm0 4.8h16V17H4v-2.4Zm0 4.8h11.8v2.4H4v-2.4Z" />
+            </svg>
+            <svg class="preview-text-align-center" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M4 5h16v2.4H4V5Zm3.1 4.8h9.8v2.4H7.1V9.8ZM4 14.6h16V17H4v-2.4Zm3.1 4.8h9.8v2.4H7.1v-2.4Z" />
+            </svg>
+            <svg class="preview-text-align-right" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M4 5h16v2.4H4V5Zm4.2 4.8H20v2.4H8.2V9.8ZM4 14.6h16V17H4v-2.4Zm4.2 4.8H20v2.4H8.2v-2.4Z" />
+            </svg>
+          </button>
+          <button id="preview-text-bold" class="preview-text-style-btn" type="button" title="Negrito">B</button>
+          <button id="preview-text-italic" class="preview-text-style-btn" type="button" title="Itálico"><i>I</i></button>
+          <button id="preview-text-underline" class="preview-text-style-btn" type="button" title="Sublinhado"><u>U</u></button>
+          <input id="preview-text-color" class="preview-text-color" type="color" value="#ffffff" title="Cor da fonte" aria-label="Cor da fonte" />
+          <input id="preview-text-background-color" class="preview-text-color" type="color" value="#000000" title="Cor de fundo" aria-label="Cor de fundo" />
+          <input id="preview-text-opacity" class="preview-text-opacity" type="range" min="0" max="100" value="72" title="Transparência" aria-label="Transparência" />
+        </div>
+      </div>
+    </div>
+    <div class="preview-controls">
+      <span id="preview-current-time" class="preview-time preview-time-start">00:00</span>
+      <button id="preview-playback-button" class="preview-button" type="button">
+        <svg id="preview-playback-icon" class="preview-button-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 6.5v11l9-5.5z" />
+        </svg>
+      </button>
+      <input id="preview-progress" class="preview-progress" type="range" min="0" max="1000" value="0" />
+      <span id="preview-duration" class="preview-time preview-time-end">00:00</span>
+    </div>
+    <div class="preview-adjustments">
+      <label class="preview-adjustment">
+        <span class="preview-adjustment-label">Brilho</span>
+        <span class="preview-adjustment-input">
+          <input id="preview-brightness" type="range" min="40" max="200" value="100" />
+          <span id="preview-brightness-value" class="preview-adjustment-value">100%</span>
+        </span>
+      </label>
+      <label class="preview-adjustment">
+        <span class="preview-adjustment-label">Contraste</span>
+        <span class="preview-adjustment-input">
+          <input id="preview-contrast" type="range" min="40" max="200" value="100" />
+          <span id="preview-contrast-value" class="preview-adjustment-value">100%</span>
+        </span>
+      </label>
+      <div class="preview-adjustment">
+        <span class="preview-adjustment-label">Girar</span>
+        <button id="preview-rotate-button" class="preview-rotate-btn" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" class="rotate-icon"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.72 2.78L21.5 8"/><polyline points="21.5 3 21.5 8 16.5 8"/></svg>
+          <span id="preview-rotate-value">0°</span>
+        </button>
+      </div>
+      <div class="preview-adjustment" style="justify-content: end;">
+        <span class="preview-adjustment-label">Texto</span>
+        <button id="preview-text-toggle" class="preview-text-toggle-btn" type="button">Caixa de Texto</button>
+      </div>
+      <div class="preview-adjustment" style="justify-content: end;">
+        <button id="preview-reset-crop" class="preview-reset-all-btn" type="button">Resetar</button>
+      </div>
+    </div>
+    <div class="preview-projector-container">
+      <button id="preview-projector" class="projector-main-button" type="button" aria-label="Enviar para Video Player">
+        <img class="preview-projector-icon" src="../assets/projetorIcone_preto.png" alt="" aria-hidden="true" />
+        <span>Enviar para o Projetor</span>
+      </button>
+    </div>
+    <div id="preview-name" class="preview-footer">Preview do Vídeo</div>
+    <div id="preview-menu" class="preview-menu" hidden>
+      <div class="preview-menu-title">Enviar para tela</div>
+      <div id="preview-display-list"></div>
+    </div>
+    <script>
+      const { ipcRenderer } = require('electron')
+      const video = document.getElementById('preview-video')
+      const image = document.getElementById('preview-image')
+      const projectorButton = document.getElementById('preview-projector')
+      const previewStage = document.getElementById('preview-stage')
+      const progressInput = document.getElementById('preview-progress')
+      const previewCurrentTime = document.getElementById('preview-current-time')
+      const previewDuration = document.getElementById('preview-duration')
+      const previewName = document.getElementById('preview-name')
+      const previewMenu = document.getElementById('preview-menu')
+      const previewDisplayList = document.getElementById('preview-display-list')
+      const playbackButton = document.getElementById('preview-playback-button')
+      const playbackButtonIcon = document.getElementById('preview-playback-icon')
+      const brightnessInput = document.getElementById('preview-brightness')
+      const contrastInput = document.getElementById('preview-contrast')
+      const brightnessValue = document.getElementById('preview-brightness-value')
+      const contrastValue = document.getElementById('preview-contrast-value')
+      const resetCropButton = document.getElementById('preview-reset-crop')
+      const rotateButton = document.getElementById('preview-rotate-button')
+      const cropOverlay = document.getElementById('preview-crop-overlay')
+      const cropFrame = document.getElementById('preview-crop-frame')
+      const cropMaskTop = document.getElementById('preview-crop-mask-top')
+      const cropMaskRight = document.getElementById('preview-crop-mask-right')
+      const cropMaskBottom = document.getElementById('preview-crop-mask-bottom')
+      const cropMaskLeft = document.getElementById('preview-crop-mask-left')
+      const textToggleButton = document.getElementById('preview-text-toggle')
+      const textBox = document.getElementById('preview-text-box')
+      const textContent = document.getElementById('preview-text-content')
+      const textMoveHandle = document.getElementById('preview-text-move-handle')
+      const textToolbar = document.getElementById('preview-text-toolbar')
+      const textFontInput = document.getElementById('preview-text-font')
+      const textSizeInput = document.getElementById('preview-text-size')
+      const textAlignButton = document.getElementById('preview-text-align')
+      const textBoldButton = document.getElementById('preview-text-bold')
+      const textItalicButton = document.getElementById('preview-text-italic')
+      const textUnderlineButton = document.getElementById('preview-text-underline')
+      const textColorInput = document.getElementById('preview-text-color')
+      const textBackgroundColorInput = document.getElementById('preview-text-background-color')
+      const textOpacityInput = document.getElementById('preview-text-opacity')
+      let currentSourceUrl = ''
+      let currentMediaKind = ''
+      let currentPreviewState = null
+      let projectionDisplays = []
+      let brightness = 1
+      let contrast = 1
+      let cropTop = 0
+      let cropRight = 0
+      let cropBottom = 0
+      let cropLeft = 0
+      let rotation = 0
+      let activeCropDrag = null
+      let textEnabled = false
+      let textValue = 'Texto'
+      let textX = 50
+      let textY = 50
+      let textWidth = 24
+      let textHeight = 10
+      let textFont = 'Poppins'
+      let textFontSize = 32
+      let textAlign = 'left'
+      let textBold = false
+      let textItalic = false
+      let textUnderline = false
+      let textColor = '#ffffff'
+      let textBackgroundColor = '#000000'
+      let textOpacity = 0.72
+      let activeTextDrag = null
+      let activeTextResize = null
+      const MIN_CROP_FRAME_PERCENT = 12
+      const MIN_TEXT_BOX_WIDTH_PERCENT = 0.1
+      const MIN_TEXT_BOX_HEIGHT_PERCENT = 0.1
+
+      function clampAdjustment(value) {
+        return Math.min(2, Math.max(0.4, value))
+      }
+
+      function syncAdjustmentLabels() {
+        brightnessValue.textContent = `${Math.round(brightness * 100)}%`
+        contrastValue.textContent = `${Math.round(contrast * 100)}%`
+        const rotateValueSpan = document.getElementById('preview-rotate-value')
+        if (rotateValueSpan) {
+          rotateValueSpan.textContent = `${rotation}°`
+        }
+      }
+
+      function hexToRgba(hex, opacity) {
+        const normalized = /^#[0-9a-f]{6}$/i.test(hex) ? hex : '#000000'
+        const red = Number.parseInt(normalized.slice(1, 3), 16)
+        const green = Number.parseInt(normalized.slice(3, 5), 16)
+        const blue = Number.parseInt(normalized.slice(5, 7), 16)
+        return `rgba(${red}, ${green}, ${blue}, ${Math.min(1, Math.max(0, opacity))})`
+      }
+
+      function getTextBorderColor(hex, opacity) {
+        return hexToRgba(hex, Math.min(1, Math.max(0.58, opacity + 0.2)))
+      }
+
+      function readPixelValue(styles, propertyName) {
+        const value = Number.parseFloat(styles.getPropertyValue(propertyName))
+        return Number.isFinite(value) ? value : 0
+      }
+
+      function clampTextBoxInsidePreview() {
+        const halfWidth = Math.min(50, textWidth / 2)
+        const halfHeight = Math.min(50, textHeight / 2)
+        textX = Math.min(100 - halfWidth, Math.max(halfWidth, textX))
+        textY = Math.min(100 - halfHeight, Math.max(halfHeight, textY))
+      }
+
+      function measureTextContent(widthPixels, whiteSpace) {
+        const measure = document.createElement('div')
+        const textStyles = window.getComputedStyle(textContent)
+        measure.textContent = textValue || ' '
+        measure.style.position = 'fixed'
+        measure.style.left = '-10000px'
+        measure.style.top = '-10000px'
+        measure.style.visibility = 'hidden'
+        measure.style.pointerEvents = 'none'
+        measure.style.boxSizing = 'border-box'
+        measure.style.whiteSpace = whiteSpace
+        measure.style.overflowWrap = whiteSpace === 'pre' ? 'normal' : 'anywhere'
+        measure.style.fontFamily = textBox.style.fontFamily
+        measure.style.fontSize = textContent.style.fontSize
+        measure.style.fontWeight = textContent.style.fontWeight
+        measure.style.fontStyle = textContent.style.fontStyle
+        measure.style.lineHeight = textStyles.lineHeight
+        measure.style.textDecoration = textContent.style.textDecoration
+
+        if (typeof widthPixels === 'number') {
+          measure.style.width = `${Math.max(1, widthPixels)}px`
+        }
+
+        document.body.appendChild(measure)
+        const rect = measure.getBoundingClientRect()
+        const size = {
+          width: Math.ceil(rect.width),
+          height: Math.ceil(measure.scrollHeight || rect.height),
+        }
+        measure.remove()
+        return size
+      }
+
+      function expandTextBoxToFitContent() {
+        if (activeTextResize || !currentPreviewState?.sourceUrl) {
+          return
+        }
+
+        const previewRect = cropOverlay.getBoundingClientRect()
+
+        if (previewRect.width <= 0 || previewRect.height <= 0) {
+          return
+        }
+
+        const boxStyles = window.getComputedStyle(textBox)
+        const horizontalChrome =
+          readPixelValue(boxStyles, 'padding-left') +
+          readPixelValue(boxStyles, 'padding-right') +
+          readPixelValue(boxStyles, 'border-left-width') +
+          readPixelValue(boxStyles, 'border-right-width')
+        const verticalChrome =
+          readPixelValue(boxStyles, 'padding-top') +
+          readPixelValue(boxStyles, 'padding-bottom') +
+          readPixelValue(boxStyles, 'border-top-width') +
+          readPixelValue(boxStyles, 'border-bottom-width')
+        const unwrappedTextSize = measureTextContent(undefined, 'pre')
+        const desiredWidthPercent = Math.min(100, ((unwrappedTextSize.width + horizontalChrome + 6) / previewRect.width) * 100)
+        const nextTextWidth = Math.max(textWidth, desiredWidthPercent)
+        const wrappedContentWidth = Math.max(1, (nextTextWidth / 100) * previewRect.width - horizontalChrome)
+        const wrappedTextSize = measureTextContent(wrappedContentWidth, 'pre-wrap')
+        const desiredHeightPercent = Math.min(100, ((wrappedTextSize.height + verticalChrome + 6) / previewRect.height) * 100)
+        const nextTextHeight = Math.max(textHeight, desiredHeightPercent)
+
+        if (nextTextWidth > textWidth + 0.01 || nextTextHeight > textHeight + 0.01) {
+          textWidth = nextTextWidth
+          textHeight = nextTextHeight
+          clampTextBoxInsidePreview()
+        }
+      }
+
+      function applyTextOverlay(options = {}) {
+        const shouldShow = textEnabled && Boolean(currentPreviewState?.sourceUrl)
+        textToggleButton.classList.toggle('is-active', textEnabled)
+        textBox.classList.toggle('is-hidden', !shouldShow)
+        textToolbar.classList.toggle('is-hidden', !shouldShow)
+
+        if (!shouldShow) {
+          return
+        }
+
+        textBox.style.left = `${textX}%`
+        textBox.style.top = `${textY}%`
+        textBox.style.width = `${textWidth}%`
+        textBox.style.height = `${textHeight}%`
+        textBox.style.fontFamily = `'${textFont}', sans-serif`
+        textBox.style.color = textColor
+        textBox.style.background = hexToRgba(textBackgroundColor, textOpacity)
+        textBox.style.borderColor = getTextBorderColor(textBackgroundColor, textOpacity)
+        textContent.style.fontSize = `${textFontSize}px`
+        textContent.style.textAlign = textAlign
+        textContent.style.fontWeight = textBold ? '800' : '700'
+        textContent.style.fontStyle = textItalic ? 'italic' : 'normal'
+        textContent.style.textDecoration = textUnderline ? 'underline' : 'none'
+
+        if (document.activeElement !== textContent && textContent.textContent !== textValue) {
+          textContent.textContent = textValue
+        }
+
+        if (options.expandToFit) {
+          expandTextBoxToFitContent()
+        }
+        textBox.style.left = `${textX}%`
+        textBox.style.top = `${textY}%`
+        textBox.style.width = `${textWidth}%`
+        textBox.style.height = `${textHeight}%`
+        textToolbar.style.left = `${Math.min(92, Math.max(8, textX))}%`
+        textToolbar.style.top = `${Math.min(92, Math.max(8, textY))}%`
+        textFontInput.value = textFont
+        textSizeInput.value = String(textFontSize)
+        textAlignButton.dataset.align = textAlign
+        textAlignButton.title = `Alinhamento: ${getTextAlignLabel(textAlign)}`
+        textAlignButton.setAttribute('aria-label', `Alinhamento: ${getTextAlignLabel(textAlign)}`)
+        textBoldButton.classList.toggle('is-active', textBold)
+        textItalicButton.classList.toggle('is-active', textItalic)
+        textUnderlineButton.classList.toggle('is-active', textUnderline)
+        textColorInput.value = textColor
+        textBackgroundColorInput.value = textBackgroundColor
+        textOpacityInput.value = String(Math.round(textOpacity * 100))
+      }
+
+      function hasActiveCrop() {
+        return cropTop > 0.01 || cropRight > 0.01 || cropBottom > 0.01 || cropLeft > 0.01
+      }
+
+      function getTextAlignLabel(align) {
+        if (align === 'center') {
+          return 'Centralizar'
+        }
+
+        if (align === 'right') {
+          return 'Direita'
+        }
+
+        return 'Esquerda'
+      }
+
+      function getNextTextAlign(align) {
+        if (align === 'left') {
+          return 'center'
+        }
+
+        if (align === 'center') {
+          return 'right'
+        }
+
+        return 'left'
+      }
+
+      function updateCropOverlayBounds() {
+        const active = Boolean(currentPreviewState?.sourceUrl)
+        if (!active || !previewStage) {
+          cropOverlay.classList.add('is-hidden')
+          return
+        }
+
+        const containerRect = previewStage.getBoundingClientRect()
+        const containerWidth = containerRect.width
+        const containerHeight = containerRect.height
+
+        if (containerWidth <= 0 || containerHeight <= 0) {
+          return
+        }
+
+        let intrinsicWidth = 0
+        let intrinsicHeight = 0
+
+        if (currentMediaKind === 'image') {
+          intrinsicWidth = image.naturalWidth
+          intrinsicHeight = image.naturalHeight
+        } else {
+          intrinsicWidth = video.videoWidth
+          intrinsicHeight = video.videoHeight
+        }
+
+        if (intrinsicWidth <= 0 || intrinsicHeight <= 0) {
+          cropOverlay.style.left = '0px'
+          cropOverlay.style.top = '0px'
+          cropOverlay.style.width = '100%'
+          cropOverlay.style.height = '100%'
+          return
+        }
+
+        const containerRatio = containerWidth / containerHeight
+        const mediaRatio = intrinsicWidth / intrinsicHeight
+
+        let renderedWidth, renderedHeight
+        if (mediaRatio > containerRatio) {
+          renderedWidth = containerWidth
+          renderedHeight = containerWidth / mediaRatio
+        } else {
+          renderedHeight = containerHeight
+          renderedWidth = containerHeight * mediaRatio
+        }
+
+        const renderedLeft = (containerWidth - renderedWidth) / 2
+        const renderedTop = (containerHeight - renderedHeight) / 2
+
+        cropOverlay.style.left = `${renderedLeft}px`
+        cropOverlay.style.top = `${renderedTop}px`
+        cropOverlay.style.width = `${renderedWidth}px`
+        cropOverlay.style.height = `${renderedHeight}px`
+      }
+
+      function applyCropOverlay() {
+        const active = Boolean(currentPreviewState?.sourceUrl)
+        cropOverlay.classList.toggle('is-hidden', !active)
+
+        if (!active) {
+          return
+        }
+
+        updateCropOverlayBounds()
+
+        const width = Math.max(MIN_CROP_FRAME_PERCENT, 100 - cropLeft - cropRight)
+        const height = Math.max(MIN_CROP_FRAME_PERCENT, 100 - cropTop - cropBottom)
+
+        cropFrame.style.left = `${cropLeft}%`
+        cropFrame.style.top = `${cropTop}%`
+        cropFrame.style.width = `${width}%`
+        cropFrame.style.height = `${height}%`
+
+        cropMaskTop.style.left = '0'
+        cropMaskTop.style.top = '0'
+        cropMaskTop.style.width = '100%'
+        cropMaskTop.style.height = `${cropTop}%`
+
+        cropMaskBottom.style.left = '0'
+        cropMaskBottom.style.top = `${cropTop + height}%`
+        cropMaskBottom.style.width = '100%'
+        cropMaskBottom.style.height = `${cropBottom}%`
+
+        cropMaskLeft.style.left = '0'
+        cropMaskLeft.style.top = `${cropTop}%`
+        cropMaskLeft.style.width = `${cropLeft}%`
+        cropMaskLeft.style.height = `${height}%`
+
+        cropMaskRight.style.left = `${cropLeft + width}%`
+        cropMaskRight.style.top = `${cropTop}%`
+        cropMaskRight.style.width = `${cropRight}%`
+        cropMaskRight.style.height = `${height}%`
+      }
+
+      function applyPreviewAdjustments() {
+        const filter = `brightness(${brightness}) contrast(${contrast})`
+        video.style.filter = filter
+        image.style.filter = filter
+        video.style.objectFit = 'contain'
+        image.style.objectFit = 'contain'
+        video.style.objectPosition = '50% 50%'
+        image.style.objectPosition = '50% 50%'
+        video.style.transform = `rotate(${rotation}deg)`
+        image.style.transform = `rotate(${rotation}deg)`
+        applyCropOverlay()
+        applyTextOverlay()
+        syncAdjustmentLabels()
+      }
+
+      function resetPreviewAdjustments() {
+        brightness = 1
+        contrast = 1
+        cropTop = 0
+        cropRight = 0
+        cropBottom = 0
+        cropLeft = 0
+        rotation = 0
+        textEnabled = false
+        textValue = 'Texto'
+        textX = 50
+        textY = 50
+        textWidth = 24
+        textHeight = 10
+        textFont = 'Poppins'
+        textFontSize = 32
+        textAlign = 'left'
+        textBold = false
+        textItalic = false
+        textUnderline = false
+        textColor = '#ffffff'
+        textBackgroundColor = '#000000'
+        textOpacity = 0.72
+        brightnessInput.value = '100'
+        contrastInput.value = '100'
+        applyPreviewAdjustments()
+      }
+
+      function updateTextFromPointer(clientX, clientY) {
+        if (!activeTextDrag || !cropOverlay) {
+          return
+        }
+
+        const rect = cropOverlay.getBoundingClientRect()
+
+        if (rect.width <= 0 || rect.height <= 0) {
+          return
+        }
+
+        const xPercent = Math.min(100, Math.max(0, ((clientX - rect.left) / rect.width) * 100))
+        const yPercent = Math.min(100, Math.max(0, ((clientY - rect.top) / rect.height) * 100))
+
+        textX = Math.min(100, Math.max(0, activeTextDrag.startX + xPercent - activeTextDrag.startPointerX))
+        textY = Math.min(100, Math.max(0, activeTextDrag.startY + yPercent - activeTextDrag.startPointerY))
+        applyTextOverlay()
+      }
+
+      function updateTextResizeFromPointer(clientX, clientY) {
+        if (!activeTextResize || !cropOverlay) {
+          return
+        }
+
+        const rect = cropOverlay.getBoundingClientRect()
+
+        if (rect.width <= 0 || rect.height <= 0) {
+          return
+        }
+
+        const xPercent = Math.min(100, Math.max(0, ((clientX - rect.left) / rect.width) * 100))
+        const yPercent = Math.min(100, Math.max(0, ((clientY - rect.top) / rect.height) * 100))
+        let left = activeTextResize.startLeft
+        let right = activeTextResize.startRight
+        let top = activeTextResize.startTop
+        let bottom = activeTextResize.startBottom
+
+        if (activeTextResize.edge.includes('left')) {
+          left = Math.min(xPercent, right - MIN_TEXT_BOX_WIDTH_PERCENT)
+        }
+
+        if (activeTextResize.edge.includes('right')) {
+          right = Math.max(xPercent, left + MIN_TEXT_BOX_WIDTH_PERCENT)
+        }
+
+        if (activeTextResize.edge.includes('top')) {
+          top = Math.min(yPercent, bottom - MIN_TEXT_BOX_HEIGHT_PERCENT)
+        }
+
+        if (activeTextResize.edge.includes('bottom')) {
+          bottom = Math.max(yPercent, top + MIN_TEXT_BOX_HEIGHT_PERCENT)
+        }
+
+        left = Math.max(0, left)
+        right = Math.min(100, right)
+        top = Math.max(0, top)
+        bottom = Math.min(100, bottom)
+        textWidth = Math.max(MIN_TEXT_BOX_WIDTH_PERCENT, right - left)
+        textHeight = Math.max(MIN_TEXT_BOX_HEIGHT_PERCENT, bottom - top)
+        textX = left + textWidth / 2
+        textY = top + textHeight / 2
+        applyTextOverlay()
+      }
+
+      function updateCropFromPointer(clientX, clientY) {
+        if (!activeCropDrag || !cropOverlay) {
+          return
+        }
+
+        const rect = cropOverlay.getBoundingClientRect()
+
+        if (rect.width <= 0 || rect.height <= 0) {
+          return
+        }
+
+        const xPercent = Math.min(100, Math.max(0, ((clientX - rect.left) / rect.width) * 100))
+        const yPercent = Math.min(100, Math.max(0, ((clientY - rect.top) / rect.height) * 100))
+
+        if (activeCropDrag.edge === 'move') {
+          const width = Math.max(MIN_CROP_FRAME_PERCENT, 100 - activeCropDrag.startLeft - activeCropDrag.startRight)
+          const height = Math.max(MIN_CROP_FRAME_PERCENT, 100 - activeCropDrag.startTop - activeCropDrag.startBottom)
+          const maxLeft = 100 - width
+          const maxTop = 100 - height
+          const deltaX = xPercent - activeCropDrag.startXPercent
+          const deltaY = yPercent - activeCropDrag.startYPercent
+          const nextLeft = Math.min(Math.max(0, activeCropDrag.startLeft + deltaX), maxLeft)
+          const nextTop = Math.min(Math.max(0, activeCropDrag.startTop + deltaY), maxTop)
+
+          cropLeft = nextLeft
+          cropRight = Math.max(0, 100 - width - nextLeft)
+          cropTop = nextTop
+          cropBottom = Math.max(0, 100 - height - nextTop)
+          applyPreviewAdjustments()
+          return
+        }
+
+        if (activeCropDrag.edge.includes('top')) {
+          cropTop = Math.min(Math.max(0, yPercent), 100 - cropBottom - MIN_CROP_FRAME_PERCENT)
+        }
+
+        if (activeCropDrag.edge.includes('right')) {
+          cropRight = Math.min(Math.max(0, 100 - xPercent), 100 - cropLeft - MIN_CROP_FRAME_PERCENT)
+        }
+
+        if (activeCropDrag.edge.includes('bottom')) {
+          cropBottom = Math.min(Math.max(0, 100 - yPercent), 100 - cropTop - MIN_CROP_FRAME_PERCENT)
+        }
+
+        if (activeCropDrag.edge.includes('left')) {
+          cropLeft = Math.min(Math.max(0, xPercent), 100 - cropRight - MIN_CROP_FRAME_PERCENT)
+        }
+
+        applyPreviewAdjustments()
+      }
+
+      function formatTime(value) {
+        if (!Number.isFinite(value) || value <= 0) {
+          return '00:00'
+        }
+
+        const minutes = Math.floor(value / 60)
+        const seconds = Math.floor(value % 60)
+        return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+      }
+
+      function refreshPlaybackButton() {
+        const isVideo = currentPreviewState?.mediaKind !== 'image' && Boolean(currentPreviewState?.sourceUrl)
+        const isPlaying = isVideo && !video.paused && !video.ended
+
+        playbackButton.disabled = !isVideo
+        playbackButton.classList.toggle('is-playing', isPlaying)
+        playbackButton.setAttribute('aria-label', isPlaying ? 'Pausar preview' : 'Reproduzir preview')
+        playbackButton.title = isPlaying ? 'Pausar preview' : 'Reproduzir preview'
+        playbackButtonIcon.innerHTML = isPlaying
+          ? '<path d="M7 6h4v12H7z"></path><path d="M13 6h4v12h-4z"></path>'
+          : '<path d="M8 6.5v11l9-5.5z"></path>'
+      }
+
+      function syncControls() {
+        if (currentPreviewState?.mediaKind === 'image') {
+          progressInput.value = '0'
+          previewCurrentTime.textContent = '00:00'
+          previewDuration.textContent = '00:00'
+          refreshPlaybackButton()
+          return
+        }
+
+        const duration = Number.isFinite(video.duration) ? video.duration : 0
+        const progress = duration > 0 ? video.currentTime / duration : 0
+        progressInput.value = String(Math.round(progress * 1000))
+        previewCurrentTime.textContent = formatTime(video.currentTime)
+        previewDuration.textContent = formatTime(duration)
+        refreshPlaybackButton()
+      }
+
+      function buildSendToPlayerRequest() {
+        if (!currentPreviewState || !currentPreviewState.sourceUrl) {
+          return null
+        }
+
+        return {
+          itemId: currentPreviewState.itemId,
+          playlistId: currentPreviewState.playlistId,
+          currentTime: currentPreviewState.mediaKind === 'image' ? 0 : Number.isFinite(video.currentTime) ? video.currentTime : 0,
+          brightness,
+          contrast,
+          cropEnabled: hasActiveCrop(),
+          cropX: cropLeft + Math.max(MIN_CROP_FRAME_PERCENT, 100 - cropLeft - cropRight) / 2,
+          cropY: cropTop + Math.max(MIN_CROP_FRAME_PERCENT, 100 - cropTop - cropBottom) / 2,
+          cropTop,
+          cropRight,
+          cropBottom,
+          cropLeft,
+          rotation,
+          textEnabled,
+          text: textValue,
+          textX,
+          textY,
+          textWidth,
+          textHeight,
+          textFont,
+          textFontSize,
+          textAlign,
+          textBold,
+          textItalic,
+          textUnderline,
+          textColor,
+          textBackgroundColor,
+          textOpacity,
+        }
+      }
+
+      function closeProjectorMenu() {
+        previewMenu.hidden = true
+      }
+
+      function renderProjectionDisplays() {
+        previewDisplayList.replaceChildren()
+        const secondaryDisplays = projectionDisplays.filter((display) => !display.isPrimary)
+        const visibleDisplays = secondaryDisplays.length > 0 ? secondaryDisplays : projectionDisplays
+
+        if (visibleDisplays.length === 0) {
+          const emptyState = document.createElement('div')
+          emptyState.className = 'preview-menu-empty'
+          emptyState.textContent = 'Nenhuma tela encontrada.'
+          previewDisplayList.appendChild(emptyState)
+          return
+        }
+
+        for (const display of visibleDisplays) {
+          const button = document.createElement('button')
+          button.type = 'button'
+          button.className = 'preview-menu-item'
+          button.textContent = `${display.label}${display.isPrimary ? ' (principal)' : ''} - ${display.size.width}x${display.size.height}`
+          button.addEventListener('click', async () => {
+            const result = await sendPreviewToPlayer(display.id)
+
+            if (result.status === 'sent') {
+              closeProjectorMenu()
+            }
+          })
+          previewDisplayList.appendChild(button)
+        }
+      }
+
+      function openProjectorMenu() {
+        const rect = projectorButton.getBoundingClientRect()
+        const menuWidth = Math.min(320, window.innerWidth - 20)
+        const left = Math.max(10, Math.min(rect.left + (rect.width - menuWidth) / 2, window.innerWidth - menuWidth - 10))
+        previewMenu.style.left = `${left}px`
+        previewMenu.hidden = false
+        
+        const menuHeight = previewMenu.offsetHeight || 180
+        const top = rect.top - menuHeight - 8
+        previewMenu.style.top = `${top > 10 ? top : rect.bottom + 8}px`
+      }
+
+      async function loadProjectionDisplays() {
+        previewDisplayList.replaceChildren()
+        const loadingState = document.createElement('div')
+        loadingState.className = 'preview-menu-empty'
+        loadingState.textContent = 'Carregando telas...'
+        previewDisplayList.appendChild(loadingState)
+        openProjectorMenu()
+
+        try {
+          projectionDisplays = await ipcRenderer.invoke('projection:list-displays')
+        } catch {
+          projectionDisplays = []
+        }
+
+        const secondaryDisplays = projectionDisplays.filter((display) => !display.isPrimary)
+
+        if (secondaryDisplays.length === 1) {
+          closeProjectorMenu()
+          await sendPreviewToPlayer(secondaryDisplays[0].id)
+          return
+        }
+
+        renderProjectionDisplays()
+      }
+
+      async function sendPreviewToPlayer(projectionDisplayId) {
+        const request = buildSendToPlayerRequest()
+
+        if (!request) {
+          return { status: 'error', message: 'Não foi possível identificar o vídeo na playlist.' }
+        }
+
+        const result = await ipcRenderer.invoke('video-preview:send-to-player', {
+          ...request,
+          projectionDisplayId,
+        })
+
+        if (result.status === 'sent') {
+          projectorButton.classList.add('is-active')
+          window.setTimeout(() => projectorButton.classList.remove('is-active'), 420)
+          await ipcRenderer.invoke('video-preview:close')
+        }
+
+        return result
+      }
+
+      function refreshProjectorButton() {
+        projectorButton.disabled = !currentPreviewState?.itemId
+        projectorButton.title = currentPreviewState?.itemId
+          ? 'Enviar para o Video Player e projetor'
+          : 'Não foi possível identificar este vídeo na playlist'
+      }
+
+      function syncState(state) {
+        if (!state || !state.sourceUrl) {
+          video.pause()
+          video.removeAttribute('src')
+          video.load()
+          image.removeAttribute('src')
+          image.classList.add('is-hidden')
+          video.classList.remove('is-hidden')
+          currentSourceUrl = ''
+          currentMediaKind = ''
+          currentPreviewState = null
+          previewName.textContent = 'Preview do Vídeo'
+          resetPreviewAdjustments()
+          void refreshProjectorButton()
+          refreshPlaybackButton()
+          return
+        }
+
+        currentPreviewState = state
+        resetPreviewAdjustments()
+        const mediaKind = state.mediaKind === 'image' ? 'image' : 'video'
+
+        if (mediaKind === 'image') {
+          video.pause()
+          video.removeAttribute('src')
+          video.load()
+          video.classList.add('is-hidden')
+
+          if (currentSourceUrl !== state.sourceUrl || currentMediaKind !== mediaKind) {
+            image.src = state.sourceUrl
+          }
+
+          image.classList.remove('is-hidden')
+          currentSourceUrl = state.sourceUrl
+          currentMediaKind = mediaKind
+          previewName.textContent = state.name || 'Preview da Imagem'
+          syncControls()
+          refreshProjectorButton()
+          return
+        }
+
+        image.classList.add('is-hidden')
+        image.removeAttribute('src')
+        video.classList.remove('is-hidden')
+
+        if (currentSourceUrl !== state.sourceUrl || currentMediaKind !== mediaKind) {
+          currentSourceUrl = state.sourceUrl
+          currentMediaKind = mediaKind
+          video.src = state.sourceUrl
+          video.load()
+        } else {
+          video.pause()
+          video.currentTime = 0
+        }
+
+        video.muted = true
+        video.volume = 0
+        previewName.textContent = state.name || 'Preview do Vídeo'
+        syncControls()
+        refreshProjectorButton()
+      }
+
+      video.addEventListener('volumechange', () => {
+        video.muted = true
+        video.volume = 0
+      })
+
+      video.addEventListener('timeupdate', syncControls)
+      video.addEventListener('loadedmetadata', () => {
+        syncControls()
+        applyCropOverlay()
+      })
+      video.addEventListener('play', syncControls)
+      video.addEventListener('pause', syncControls)
+      video.addEventListener('ended', syncControls)
+
+      progressInput.addEventListener('input', () => {
+        const duration = Number.isFinite(video.duration) ? video.duration : 0
+
+        if (duration <= 0) {
+          return
+        }
+
+        video.currentTime = (Number(progressInput.value) / 1000) * duration
+        syncControls()
+      })
+
+      playbackButton.addEventListener('click', async () => {
+        if (currentPreviewState?.mediaKind === 'image' || !currentPreviewState?.sourceUrl) {
+          refreshPlaybackButton()
+          return
+        }
+
+        if (!video.paused && !video.ended) {
+          video.pause()
+          refreshPlaybackButton()
+          return
+        }
+
+        const duration = Number.isFinite(video.duration) ? video.duration : 0
+        if (duration > 0 && video.currentTime >= Math.max(0, duration - 0.05)) {
+          video.currentTime = 0
+        }
+
+        try {
+          await video.play()
+        } catch {
+          // Mantem o preview silencioso caso o Electron recuse a reproducao.
+        }
+
+        refreshPlaybackButton()
+      })
+
+      textToggleButton.addEventListener('click', () => {
+        textEnabled = !textEnabled
+        if (textEnabled && !textValue.trim()) {
+          textValue = 'Texto'
+        }
+        applyTextOverlay({ expandToFit: true })
+        if (textEnabled) {
+          window.setTimeout(() => textContent.focus(), 30)
+        }
+      })
+
+      textContent.addEventListener('input', () => {
+        textValue = textContent.textContent?.slice(0, 500) || ''
+        textEnabled = textValue.trim().length > 0
+        applyTextOverlay({ expandToFit: true })
+      })
+
+      textFontInput.addEventListener('change', () => {
+        textFont = textFontInput.value || 'Poppins'
+        applyTextOverlay({ expandToFit: true })
+      })
+
+      textSizeInput.addEventListener('input', () => {
+        const nextSize = Number(textSizeInput.value)
+        textFontSize = Number.isFinite(nextSize) ? Math.min(96, Math.max(14, nextSize)) : 32
+        applyTextOverlay({ expandToFit: true })
+      })
+
+      textAlignButton.addEventListener('click', () => {
+        textAlign = getNextTextAlign(textAlign)
+        applyTextOverlay()
+      })
+
+      textBoldButton.addEventListener('click', () => {
+        textBold = !textBold
+        applyTextOverlay({ expandToFit: true })
+      })
+
+      textItalicButton.addEventListener('click', () => {
+        textItalic = !textItalic
+        applyTextOverlay({ expandToFit: true })
+      })
+
+      textUnderlineButton.addEventListener('click', () => {
+        textUnderline = !textUnderline
+        applyTextOverlay({ expandToFit: true })
+      })
+
+      textColorInput.addEventListener('input', () => {
+        textColor = textColorInput.value
+        applyTextOverlay()
+      })
+
+      textBackgroundColorInput.addEventListener('input', () => {
+        textBackgroundColor = textBackgroundColorInput.value
+        applyTextOverlay()
+      })
+
+      textOpacityInput.addEventListener('input', () => {
+        textOpacity = Math.min(1, Math.max(0, Number(textOpacityInput.value) / 100))
+        applyTextOverlay()
+      })
+
+      textMoveHandle.addEventListener('pointerdown', (event) => {
+        const rect = cropOverlay.getBoundingClientRect()
+        const startPointerX = rect.width > 0 ? Math.min(100, Math.max(0, ((event.clientX - rect.left) / rect.width) * 100)) : textX
+        const startPointerY = rect.height > 0 ? Math.min(100, Math.max(0, ((event.clientY - rect.top) / rect.height) * 100)) : textY
+
+        activeTextDrag = {
+          startPointerX,
+          startPointerY,
+          startX: textX,
+          startY: textY,
+        }
+        event.preventDefault()
+        textMoveHandle.setPointerCapture(event.pointerId)
+      })
+
+      textMoveHandle.addEventListener('pointermove', (event) => {
+        if (!activeTextDrag) {
+          return
+        }
+
+        updateTextFromPointer(event.clientX, event.clientY)
+      })
+
+      textMoveHandle.addEventListener('pointerup', (event) => {
+        if (!activeTextDrag) {
+          return
+        }
+
+        updateTextFromPointer(event.clientX, event.clientY)
+        activeTextDrag = null
+        textMoveHandle.releasePointerCapture(event.pointerId)
+      })
+
+      textMoveHandle.addEventListener('pointercancel', (event) => {
+        activeTextDrag = null
+        if (textMoveHandle.hasPointerCapture(event.pointerId)) {
+          textMoveHandle.releasePointerCapture(event.pointerId)
+        }
+      })
+
+      document.querySelectorAll('[data-text-resize]').forEach((handle) => {
+        handle.addEventListener('pointerdown', (event) => {
+          const edge = event.currentTarget.dataset.textResize
+          if (!edge) {
+            return
+          }
+
+          activeTextResize = {
+            edge,
+            startLeft: textX - textWidth / 2,
+            startRight: textX + textWidth / 2,
+            startTop: textY - textHeight / 2,
+            startBottom: textY + textHeight / 2,
+          }
+          event.preventDefault()
+          event.currentTarget.setPointerCapture(event.pointerId)
+        })
+
+        handle.addEventListener('pointermove', (event) => {
+          if (!activeTextResize) {
+            return
+          }
+
+          updateTextResizeFromPointer(event.clientX, event.clientY)
+        })
+
+        handle.addEventListener('pointerup', (event) => {
+          if (!activeTextResize) {
+            return
+          }
+
+          updateTextResizeFromPointer(event.clientX, event.clientY)
+          activeTextResize = null
+          event.currentTarget.releasePointerCapture(event.pointerId)
+        })
+
+        handle.addEventListener('pointercancel', (event) => {
+          activeTextResize = null
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+            event.currentTarget.releasePointerCapture(event.pointerId)
+          }
+        })
+      })
+
+      brightnessInput.addEventListener('input', () => {
+        brightness = clampAdjustment(Number(brightnessInput.value) / 100)
+        applyPreviewAdjustments()
+      })
+
+      contrastInput.addEventListener('input', () => {
+        contrast = clampAdjustment(Number(contrastInput.value) / 100)
+        applyPreviewAdjustments()
+      })
+
+      resetCropButton.addEventListener('click', () => {
+        resetPreviewAdjustments()
+      })
+
+      rotateButton.addEventListener('click', () => {
+        rotation = (rotation + 90) % 360
+        applyPreviewAdjustments()
+      })
+
+      cropOverlay.addEventListener('pointerdown', (event) => {
+        const edge = event.target?.dataset?.edge
+
+        if (!edge) {
+          return
+        }
+
+        const rect = cropOverlay.getBoundingClientRect()
+        const startXPercent = rect.width > 0 ? Math.min(100, Math.max(0, ((event.clientX - rect.left) / rect.width) * 100)) : 0
+        const startYPercent = rect.height > 0 ? Math.min(100, Math.max(0, ((event.clientY - rect.top) / rect.height) * 100)) : 0
+
+        activeCropDrag = {
+          edge,
+          startXPercent,
+          startYPercent,
+          startTop: cropTop,
+          startRight: cropRight,
+          startBottom: cropBottom,
+          startLeft: cropLeft,
+        }
+        event.preventDefault()
+        cropOverlay.setPointerCapture(event.pointerId)
+        updateCropFromPointer(event.clientX, event.clientY)
+      })
+
+      cropOverlay.addEventListener('pointermove', (event) => {
+        if (!activeCropDrag) {
+          return
+        }
+
+        updateCropFromPointer(event.clientX, event.clientY)
+      })
+
+      cropOverlay.addEventListener('pointerup', (event) => {
+        if (!activeCropDrag) {
+          return
+        }
+
+        updateCropFromPointer(event.clientX, event.clientY)
+        activeCropDrag = null
+        cropOverlay.releasePointerCapture(event.pointerId)
+      })
+
+      cropOverlay.addEventListener('pointercancel', (event) => {
+        activeCropDrag = null
+        if (cropOverlay.hasPointerCapture(event.pointerId)) {
+          cropOverlay.releasePointerCapture(event.pointerId)
+        }
+      })
+
+      projectorButton.addEventListener('click', async () => {
+        if (!buildSendToPlayerRequest()) {
+          return
+        }
+
+        if (!previewMenu.hidden) {
+          closeProjectorMenu()
+          return
+        }
+
+        await loadProjectionDisplays()
+      })
+
+      document.addEventListener('pointerdown', (event) => {
+        if (previewMenu.hidden || previewMenu.contains(event.target) || projectorButton.contains(event.target)) {
+          return
+        }
+
+        closeProjectorMenu()
+      })
+
+      window.addEventListener('blur', closeProjectorMenu)
+
+      image.addEventListener('load', () => {
+        applyCropOverlay()
+      })
+
+      window.addEventListener('resize', () => {
+        applyCropOverlay()
+      })
+
+      ipcRenderer.on('video-preview:state', (_event, state) => {
+        syncState(state)
+        closeProjectorMenu()
+      })
+
+      applyPreviewAdjustments()
+      refreshProjectorButton()
+      refreshPlaybackButton()
+    </script>
+  </body>
+</html>

@@ -1,0 +1,355 @@
+.crossfader-control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 64px;
+  min-height: auto;
+  padding: 4px 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  gap: 10px;
+}
+
+.master-volume-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 10px;
+  opacity: 0.46;
+  filter: saturate(0.72) brightness(0.8);
+  transition:
+    opacity 180ms ease,
+    filter 180ms ease;
+}
+
+.master-volume-panel:hover,
+.master-volume-panel:focus-within {
+  opacity: 1;
+  filter: saturate(1) brightness(1);
+}
+
+.master-volume-label {
+  color: rgba(244, 240, 232, 0.84);
+}
+
+.master-volume-label,
+.master-volume-value,
+.microphone-mode-label,
+.crossfader-title,
+.crossfader-action-time {
+  font-family: inherit;
+  font-size: 0.62rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+
+.master-volume-value {
+  color: #f7f3eb;
+}
+
+.master-volume-slider-shell {
+  position: relative;
+  width: 34px;
+  height: 132px;
+  margin-top: 0;
+}
+
+.master-volume-slider {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 122px;
+  height: 20px;
+  margin: 0;
+  accent-color: #ff9e54;
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+.microphone-mode-button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin-top: 0;
+  transform: none;
+  margin-bottom: 0;
+  padding: 0;
+  border: 0;
+  color: rgba(244, 240, 232, 0.44);
+  background: transparent;
+  opacity: 0.5;
+  transition:
+    transform 140ms ease,
+    filter 140ms ease,
+    opacity 140ms ease;
+}
+
+.microphone-mode-button:hover {
+  transform: translateY(-1px);
+  opacity: 0.72;
+  filter: drop-shadow(0 8px 18px rgba(255, 255, 255, 0.1));
+}
+
+.microphone-mode-button.is-active {
+  color: #f4f0e8;
+  opacity: 1;
+  filter: none;
+}
+
+.microphone-mode-label {
+  color: currentColor;
+  width: 46px;
+  text-align: center;
+}
+
+.microphone-mode-icon {
+  width: 28px;
+  height: auto;
+  display: block;
+  opacity: inherit;
+  user-select: none;
+  pointer-events: none;
+}
+
+.crossfader-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  margin-top: 14px;
+  opacity: 0.46;
+  filter: saturate(0.72) brightness(0.8);
+  transition:
+    opacity 180ms ease,
+    filter 180ms ease;
+}
+
+.crossfader-stack:hover,
+.crossfader-stack:focus-within {
+  opacity: 1;
+  filter: saturate(1) brightness(1);
+}
+
+.crossfader-title {
+  color: rgba(244, 240, 232, 0.7);
+  width: 100%;
+  text-align: center;
+}
+
+.crossfader-action {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  min-height: 34px;
+  border: 0;
+  border-radius: 0;
+  color: #090a0b;
+  background: transparent;
+  font-weight: 800;
+  line-height: 1;
+  transition:
+    transform 140ms ease,
+    filter 140ms ease,
+    opacity 140ms ease;
+}
+
+.crossfader-action:hover {
+  transform: translateY(-1px);
+  filter: drop-shadow(0 8px 18px rgba(255, 255, 255, 0.1));
+}
+
+.crossfader-action.is-transitioning {
+  filter: drop-shadow(0 0 18px rgba(86, 218, 115, 0.42));
+}
+
+.crossfader-action-icon {
+  width: 100%;
+  height: auto;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+
+.crossfader-action-time {
+  position: absolute;
+  top: 1px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 3px;
+  border-radius: 999px;
+  color: #f7f3eb;
+  background: rgba(7, 8, 10, 0.84);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+  white-space: nowrap;
+}
+
+.crossfader-context-menu {
+  position: fixed;
+  z-index: 30;
+  min-width: 148px;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(12, 13, 16, 0.98);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+}
+
+.crossfader-context-item {
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  color: #f4f0e8;
+  background: transparent;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: left;
+  transition: background-color 140ms ease;
+}
+
+.crossfader-context-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.crossfader-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: transparent;
+}
+
+.crossfader-dialog {
+  display: grid;
+  justify-items: center;
+  width: min(100%, 396px);
+  padding: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  background: rgba(18, 20, 24, 0.98);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
+}
+
+.crossfader-dialog-header {
+  display: grid;
+  gap: 6px;
+}
+
+.crossfader-dialog-eyebrow {
+  color: rgba(232, 114, 55, 0.88);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.crossfader-dialog-title {
+  margin: 0;
+  color: #f7f3eb;
+  font-size: 1.2rem;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.crossfader-dialog-field {
+  display: grid;
+  gap: 7px;
+  justify-items: center;
+  margin-top: 12px;
+}
+
+.crossfader-dialog-field-compact {
+  max-width: 220px;
+}
+
+.crossfader-dialog-label {
+  color: rgba(244, 240, 232, 0.84);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.crossfader-dialog-input {
+  width: 5.6ch;
+  min-width: 5.6ch;
+  padding: 12px 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  color: #f7f3eb;
+  background: rgba(255, 255, 255, 0.04);
+  text-align: center;
+  outline: none;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    background-color 140ms ease;
+}
+
+.crossfader-dialog-input:focus {
+  border-color: rgba(232, 114, 55, 0.72);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 0 4px rgba(232, 114, 55, 0.14);
+}
+
+.crossfader-dialog-feedback {
+  min-height: 22px;
+  width: 100%;
+  margin-top: 8px;
+  color: rgba(244, 240, 232, 0.72);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.crossfader-dialog-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.crossfader-dialog-button {
+  min-width: 104px;
+  padding: 10px 15px;
+  border-radius: 999px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease,
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.crossfader-dialog-button:hover {
+  transform: translateY(-1px);
+}
+
+.crossfader-dialog-button.is-secondary {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f4f0e8;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.crossfader-dialog-button.is-secondary:hover {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.crossfader-dialog-button.is-primary {
+  border: 0;
+  color: #120d08;
+  background: linear-gradient(135deg, #f0c57b 0%, #e87237 100%);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.2);
+}
+
+.crossfader-dialog-button.is-primary:hover {
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.24);
+}

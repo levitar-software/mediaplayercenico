@@ -1,0 +1,5 @@
+pastas:
+
+dist
+node_modules
+release

@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arquivo de midia ausente</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        color: #f4f0e8;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+      }
+
+      body {
+        padding: 0;
+      }
+
+      .dialog-shell {
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        width: 100vw;
+        height: 100vh;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 22px;
+        background:
+          linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02)),
+          rgba(14, 16, 19, 0.97);
+        box-shadow:
+          0 28px 72px rgba(0, 0, 0, 0.46),
+          inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+        overflow: hidden;
+      }
+
+      .dialog-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 18px 18px 0;
+        -webkit-app-region: drag;
+      }
+
+      .dialog-eyebrow {
+        color: rgba(255, 182, 92, 0.76);
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .dialog-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        border: 0;
+        border-radius: 999px;
+        color: rgba(244, 240, 232, 0.76);
+        background: rgba(255, 255, 255, 0.04);
+        font-size: 1.2rem;
+        cursor: pointer;
+        -webkit-app-region: no-drag;
+        transition:
+          background-color 140ms ease,
+          color 140ms ease,
+          transform 140ms ease;
+      }
+
+      .dialog-close:hover {
+        color: #f4f0e8;
+        background: rgba(255, 255, 255, 0.08);
+        transform: translateY(-1px);
+      }
+
+      .dialog-content {
+        display: grid;
+        grid-template-columns: 58px 1fr;
+        gap: 18px;
+        padding: 10px 22px 18px;
+      }
+
+      .dialog-icon {
+        display: grid;
+        place-items: center;
+        width: 58px;
+        height: 58px;
+        border-radius: 18px;
+        color: #120d08;
+        background: linear-gradient(135deg, #f0c57b 0%, #e87237 100%);
+        box-shadow: 0 16px 30px rgba(232, 114, 55, 0.26);
+        font-size: 1.7rem;
+        font-weight: 900;
+      }
+
+      .dialog-copy {
+        display: grid;
+        align-content: start;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .dialog-title {
+        margin: 0;
+        color: #f4f0e8;
+        font-size: 1.36rem;
+        font-weight: 800;
+        line-height: 1.2;
+      }
+
+      .dialog-title strong {
+        color: #ffb55c;
+      }
+
+      .dialog-text {
+        margin: 0;
+        color: rgba(244, 240, 232, 0.7);
+        font-size: 0.94rem;
+        line-height: 1.55;
+      }
+
+      .dialog-actions {
+        display: flex;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding: 0 22px 18px;
+      }
+
+      .dialog-button {
+        min-width: 142px;
+        min-height: 44px;
+        padding: 0 18px;
+        border: 0;
+        border-radius: 999px;
+        font-size: 0.92rem;
+        font-weight: 800;
+        cursor: pointer;
+        transition:
+          transform 140ms ease,
+          box-shadow 140ms ease,
+          background-color 140ms ease,
+          border-color 140ms ease;
+      }
+
+      .dialog-button:hover {
+        transform: translateY(-1px);
+      }
+
+      .dialog-button.is-secondary {
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: #f4f0e8;
+        background: rgba(255, 255, 255, 0.04);
+      }
+
+      .dialog-button.is-secondary:hover {
+        background: rgba(255, 255, 255, 0.08);
+      }
+
+      .dialog-button.is-primary {
+        color: #120d08;
+        background: linear-gradient(135deg, #f0c57b 0%, #e87237 100%);
+        box-shadow: 0 12px 28px rgba(232, 114, 55, 0.28);
+      }
+
+      .dialog-button.is-primary:hover {
+        box-shadow: 0 16px 32px rgba(232, 114, 55, 0.34);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <span class="dialog-eyebrow">Playlist salva</span>
+        <button id="cancel-top" class="dialog-close" type="button" aria-label="Fechar">
+          ×
+        </button>
+      </div>
+
+      <div class="dialog-content">
+        <div class="dialog-icon" aria-hidden="true">!</div>
+
+        <div class="dialog-copy">
+          <h1 class="dialog-title">
+            A midia <strong id="audio-name"></strong> nao foi encontrada.
+          </h1>
+          <p id="dialog-detail" class="dialog-text"></p>
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button id="identify-folder" class="dialog-button is-secondary" type="button">Identificar pasta</button>
+        <button id="cancel" class="dialog-button is-secondary" type="button">Cancelar</button>
+        <button id="locate" class="dialog-button is-primary" type="button">Localizar arquivo</button>
+      </div>
+    </div>
+
+    <script>
+      const { ipcRenderer } = require('electron')
+
+      const params = new URLSearchParams(window.location.search)
+      const itemName = params.get('itemName') || 'desconhecido'
+      const detail = params.get('detail') || ''
+
+      document.getElementById('audio-name').textContent = `"${itemName}"`
+      document.getElementById('dialog-detail').textContent = detail
+
+      function respond(action) {
+        ipcRenderer.send('missing-audio-dialog:response', action)
+      }
+
+      document.getElementById('identify-folder').addEventListener('click', () => respond('identify-folder'))
+      document.getElementById('locate').addEventListener('click', () => respond('locate'))
+      document.getElementById('cancel').addEventListener('click', () => respond('cancel'))
+      document.getElementById('cancel-top').addEventListener('click', () => respond('cancel'))
+
+      window.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          respond('cancel')
+        }
+
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          respond('locate')
+        }
+      })
+
+      window.addEventListener('load', () => {
+        document.getElementById('locate').focus()
+      })
+    </script>
+  </body>
+</html>

@@ -1,0 +1,406 @@
+.lumikit-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 2px;
+  height: 340px;
+  min-height: 340px;
+  max-height: 340px;
+  padding: 12px 12px 0;
+  overflow: hidden;
+}
+
+.lumikit-header-fader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.lumikit-track-header {
+  margin-bottom: -4px;
+}
+
+.lumikit-header-fader .lumikit-fader-main {
+  flex: 0 1 min(430px, 78%);
+  width: min(430px, 78%);
+  max-width: 100%;
+}
+
+.lumikit-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: 62px;
+  gap: 6px;
+  margin-top: 12px;
+  align-items: start;
+  align-content: end;
+  height: 100%;
+  min-height: 0;
+  justify-content: start;
+  overflow: auto;
+}
+
+.lumikit-pad {
+  --lumikit-accent: #57d673;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  min-height: 62px;
+  height: 62px;
+  padding: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(121, 207, 237, 0.2);
+  border-radius: 13px;
+  color: #f7f3eb;
+  background:
+    radial-gradient(circle at top left, color-mix(in srgb, var(--lumikit-accent) 16%, transparent), transparent 38%),
+    linear-gradient(180deg, rgba(28, 33, 40, 0.97) 0%, rgba(11, 14, 18, 0.97) 100%);
+  text-align: left;
+  transition:
+    transform 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    opacity 140ms ease;
+}
+
+.lumikit-pad:hover {
+  transform: translateY(-1px);
+  border-color: rgba(121, 207, 237, 0.36);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 12px 24px rgba(0, 0, 0, 0.22);
+}
+
+.lumikit-pad.is-active {
+  border-color: color-mix(in srgb, var(--lumikit-accent) 78%, white 8%);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--lumikit-accent) 24%, transparent),
+    0 0 22px color-mix(in srgb, var(--lumikit-accent) 22%, transparent),
+    0 12px 28px rgba(0, 0, 0, 0.24);
+}
+
+.lumikit-pad.has-error {
+  border-color: rgba(239, 68, 68, 0.62);
+  box-shadow:
+    inset 0 0 0 1px rgba(239, 68, 68, 0.14),
+    0 0 18px rgba(239, 68, 68, 0.16);
+}
+
+.lumikit-pad.is-disabled {
+  opacity: 0.62;
+}
+
+.lumikit-pad.is-pending {
+  filter: brightness(1.08);
+}
+
+.lumikit-pad-main {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 100%;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  text-align: center;
+  cursor: pointer;
+}
+
+.lumikit-pad-main:disabled {
+  cursor: not-allowed;
+}
+
+.lumikit-pad-label {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1.08;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.lumikit-fader-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 0;
+  padding: 0 2px;
+}
+
+.track-panel.lumikit-panel .lumikit-fader-row,
+.track-panel.lumikit-panel:not(.is-dimmed):hover .lumikit-fader-row,
+.track-panel.lumikit-panel:not(.is-dimmed):focus-within .lumikit-fader-row {
+  opacity: 1;
+  filter: none;
+}
+
+.lumikit-fader-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  min-width: 42px;
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  white-space: nowrap;
+}
+
+.track-panel.lumikit-panel .lumikit-fader-toggle.volume-toggle-button.is-off {
+  width: auto;
+  min-width: 0;
+  color: #f7f3eb;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.track-panel.lumikit-panel .lumikit-fader-toggle.volume-toggle-button.is-on {
+  width: auto;
+  min-width: 0;
+  color: rgba(244, 240, 232, 0.52);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.lumikit-blackout-icon {
+  display: block;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.lumikit-fader-main {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 8px;
+  opacity: 0.72;
+  width: min(430px, 78%);
+}
+
+.lumikit-fader-main span {
+  display: block;
+  width: 34px;
+  color: rgba(244, 240, 232, 0.82);
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1;
+  text-align: right;
+}
+
+.lumikit-fader-toggle.is-on .lumikit-blackout-icon {
+  opacity: 0.45;
+}
+
+.lumikit-fader-toggle:disabled,
+.lumikit-fader-main input:disabled {
+  cursor: not-allowed;
+}
+
+.lumikit-fader-main input {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  accent-color: #57d673;
+}
+
+.lumikit-pad-error {
+  position: absolute;
+  top: 8px;
+  right: 42px;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  color: #260a0a;
+  background: linear-gradient(135deg, #ffcf91, #ef4444);
+  font-size: 0.72rem;
+  font-weight: 900;
+}
+
+.track-context-menu.lumikit-context-menu {
+  width: max-content;
+  min-width: 156px;
+}
+
+.lumikit-editor {
+  justify-items: center;
+  width: min(470px, calc(100vw - 28px));
+  padding: 18px 22px;
+}
+
+.lumikit-editor .track-dialog-header {
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.lumikit-editor .track-dialog-title {
+  font-size: 1.16rem;
+}
+
+.lumikit-editor .track-dialog-label {
+  font-size: 0.58rem;
+  letter-spacing: 0.04em;
+}
+
+.lumikit-editor .track-dialog-field {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  margin-top: 0;
+}
+
+.lumikit-editor-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  justify-items: center;
+  align-items: start;
+  width: 100%;
+  max-width: 400px;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.lumikit-editor .track-dialog-input {
+  width: 100%;
+  padding: 10px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.lumikit-name-field {
+  width: min(320px, 100%);
+  max-width: 320px;
+}
+
+.lumikit-name-field .track-dialog-input {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  padding: 10px 14px;
+  color: #f7f3eb;
+  caret-color: #f7f3eb;
+  text-align: left;
+}
+
+.lumikit-mode-field .track-dialog-input {
+  width: 258px;
+  max-width: 100%;
+  min-width: 258px;
+  padding-right: 26px;
+  color: #f7f3eb;
+  background: rgba(24, 26, 30, 0.98);
+  text-align: center;
+  text-align-last: center;
+}
+
+.lumikit-mode-field select.track-dialog-input option {
+  color: #171a1f;
+  background: #f7f3eb;
+}
+
+.lumikit-mode-field select.track-dialog-input option:checked {
+  color: #071018;
+  background: #8fc3f5;
+}
+
+.lumikit-quick-row,
+.lumikit-enabled-row {
+  width: 100%;
+}
+
+.lumikit-quick-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  justify-items: center;
+  width: min(212px, 100%);
+  gap: 12px;
+  align-items: end;
+}
+
+.lumikit-number-field .track-dialog-input {
+  max-width: 68px;
+  min-width: 68px;
+}
+
+.lumikit-enabled-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  color: rgba(244, 240, 232, 0.78);
+  font-size: 0.66rem;
+  font-weight: 800;
+}
+
+.lumikit-enabled-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: #57d673;
+}
+
+.lumikit-editor .track-dialog-feedback {
+  min-height: 18px;
+  margin-top: 6px;
+  font-size: 0.66rem;
+}
+
+.lumikit-editor .track-dialog-actions {
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.lumikit-editor .track-dialog-button {
+  min-width: 98px;
+  padding: 9px 14px;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 980px) {
+  .lumikit-panel {
+    height: auto;
+    max-height: none;
+  }
+
+  .lumikit-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-rows: 62px;
+  }
+
+  .lumikit-pad {
+    min-height: 62px;
+    height: 62px;
+  }
+}
+
+@media (max-width: 680px) {
+  .lumikit-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lumikit-pad {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 62px;
+    height: 62px;
+  }
+}
+
+@media (max-width: 760px) {
+  .lumikit-editor-grid,
+  .lumikit-quick-row {
+    grid-template-columns: 1fr;
+  }
+}

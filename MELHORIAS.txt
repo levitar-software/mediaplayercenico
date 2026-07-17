@@ -1,0 +1,18 @@
+- Criar botão nas Pistas A e B para aplicar efeitos às músicas (reverb, delay, envelhecer, etc)
+
+- Criar opção de um efeito para Pausar ou dar Stop de uma música junto com um efeito Reverb
+
+- Criar mais efeitos de transições de Imagens
+
+- Criar Bibliotéca de efeitos sonoros para usar
+
+- Melhorar a função de "Teclas de Atalhos do Teclado"
+
+- Melhorar opção de uso de controladoras MIDI
+
+- Inserir opção de integração de disparo de mídias junto com as Cues do Lumikit Show 
+
+
+DÚVIDAS:
+
+- O Fade In atualmente evolui o volume para 100%, independentemente do estado anterior. Deve retomar ao estado anterior? (Pode ser feito opção de escolha do Usuário nas Configurações)
