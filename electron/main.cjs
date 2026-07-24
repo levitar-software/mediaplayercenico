@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, net, protocol, screen, session } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, net, protocol, screen, session, shell } = require('electron')
 const { createReadStream } = require('node:fs')
 const fs = require('node:fs/promises')
 const os = require('node:os')
@@ -8,6 +8,7 @@ const { fileURLToPath, pathToFileURL } = require('node:url')
 const easymidi = require('easymidi')
 const { showFolderTreeDialog } = require('./folder-picker.cjs')
 const { getSystemVolume, setSystemVolume } = require('./system-volume.cjs')
+const { listCaptureEndpoints } = require('./audio-endpoints.cjs')
 
 const APP_PROTOCOL = 'app'
 const APP_PROTOCOL_HOST = 'local'
@@ -57,7 +58,7 @@ const SUPPORTED_EXTENSIONS = new Set(PLAYLIST_MEDIA_EXTENSIONS.map((extension) =
 const PLAYER_STATE_FILE = 'player-state.json'
 const EXPORTED_PLAYLIST_VERSION = 1
 const DEFAULT_CROSSFADE_SECONDS = 3
-const APP_WINDOW_TITLE = 'Media Player Show - 1.0 Beta Guto'
+const APP_WINDOW_TITLE = 'Media Player Show v1.4 Beta'
 const APP_ICON_PATH = path.join(__dirname, '..', 'assets', 'icone.ico')
 const SPLASH_MIN_DURATION_MS = 1200
 const STARTUP_READY_TIMEOUT_MS = 15000
@@ -1752,7 +1753,7 @@ function createSplashWindow() {
     movable: true,
     backgroundColor: '#00000000',
     autoHideMenuBar: true,
-    skipTaskbar: true,
+    skipTaskbar: false,
     webPreferences: {
       contextIsolation: false,
       nodeIntegration: true,
@@ -1762,6 +1763,7 @@ function createSplashWindow() {
 
   splashWindow.once('ready-to-show', () => {
     splashWindow.show()
+    splashWindow.focus()
     setSplashProgress(splashWindow, 14, 'Iniciando a interface...')
   })
 
@@ -1770,7 +1772,51 @@ function createSplashWindow() {
   return splashWindow
 }
 
-function waitForRendererStartupReady(webContents) {
+function registerSplashCacheRecovery(splashWindow) {
+  let isClearingCache = false
+
+  const handleClearCacheRequest = async (event) => {
+    if (
+      isClearingCache ||
+      !splashWindow ||
+      splashWindow.isDestroyed() ||
+      event.sender !== splashWindow.webContents
+    ) {
+      return
+    }
+
+    isClearingCache = true
+
+    try {
+      if (mainAppWindow && !mainAppWindow.isDestroyed()) {
+        mainAppWindow.destroy()
+        mainAppWindow = null
+      }
+
+      await fs.rm(getStateFilePath(), { force: true })
+      await session.defaultSession.clearCache()
+      await session.defaultSession.clearStorageData()
+
+      app.relaunch()
+      app.exit(0)
+    } catch (error) {
+      isClearingCache = false
+      splashWindow.webContents.send(
+        'splash:clear-cache-error',
+        error instanceof Error ? error.message : 'Não foi possível limpar o cache.',
+      )
+    }
+  }
+
+  const cleanup = () => {
+    ipcMain.removeListener('splash:clear-cache-request', handleClearCacheRequest)
+  }
+
+  ipcMain.on('splash:clear-cache-request', handleClearCacheRequest)
+  splashWindow.once('closed', cleanup)
+}
+
+function waitForRendererStartupReady(webContents, splashWindow) {
   return new Promise((resolve) => {
     const timeoutId = setTimeout(() => {
       cleanup()
@@ -1786,12 +1832,22 @@ function waitForRendererStartupReady(webContents) {
       resolve(true)
     }
 
+    const handleProgress = (event, payload) => {
+      if (event.sender !== webContents || !payload || typeof payload !== 'object') {
+        return
+      }
+
+      setSplashProgress(splashWindow, payload.progress, payload.message)
+    }
+
     function cleanup() {
       clearTimeout(timeoutId)
       ipcMain.removeListener('app:startup-ready', handleReady)
+      ipcMain.removeListener('app:startup-progress', handleProgress)
     }
 
     ipcMain.on('app:startup-ready', handleReady)
+    ipcMain.on('app:startup-progress', handleProgress)
   })
 }
 
@@ -1803,6 +1859,15 @@ function toggleWindowFullscreen(targetWindow) {
   const nextFullscreenState = !targetWindow.isFullScreen()
   targetWindow.setFullScreen(nextFullscreenState)
   return nextFullscreenState
+}
+
+function setWindowAlwaysOnTop(targetWindow, shouldStayOnTop) {
+  if (!targetWindow || targetWindow.isDestroyed()) {
+    return false
+  }
+
+  targetWindow.setAlwaysOnTop(Boolean(shouldStayOnTop), shouldStayOnTop ? 'screen-saver' : 'normal')
+  return targetWindow.isAlwaysOnTop()
 }
 
 async function requestLumikitWebRemote(request) {
@@ -2322,6 +2387,7 @@ async function sendVideoPreviewToPlayer(request) {
 async function createWindow() {
   const splashStartedAt = Date.now()
   const splashWindow = createSplashWindow()
+  registerSplashCacheRecovery(splashWindow)
   await showSplashAuthentication(splashWindow)
 
   const authApproved = await waitForSplashAuthentication(splashWindow)
@@ -2336,6 +2402,7 @@ async function createWindow() {
   }
 
   await showSplashLoadingState(splashWindow)
+  setSplashProgress(splashWindow, 18, 'Autenticação concluída. Preparando a janela principal...')
 
   const mainWindow = new BrowserWindow({
     title: APP_WINDOW_TITLE,
@@ -2355,7 +2422,9 @@ async function createWindow() {
     },
   })
   mainAppWindow = mainWindow
+  setSplashProgress(splashWindow, 24, 'Lendo escala e preferências da interface...')
   applyWindowInterfaceZoom(mainWindow, await getStartupInterfaceZoomPercent())
+  setSplashProgress(splashWindow, 28, 'Configurando permissões de áudio, vídeo e MIDI...')
   guardWebContentsNavigation(mainWindow.webContents)
   const isTrustedLocalPermissionRequest = (webContents, requestingOrigin = '') => {
     const isMainAppRequest = webContents === mainWindow.webContents
@@ -2429,22 +2498,22 @@ async function createWindow() {
   })
 
   mainWindow.webContents.once('did-start-loading', () => {
-    setSplashProgress(splashWindow, 32, 'Carregando a estrutura...')
+    setSplashProgress(splashWindow, 32, 'Carregando os arquivos da interface...')
   })
 
   mainWindow.webContents.once('dom-ready', () => {
-    setSplashProgress(splashWindow, 68, 'Montando os componentes...')
+    setSplashProgress(splashWindow, 62, 'Estrutura visual carregada. Iniciando os componentes...')
   })
 
   mainWindow.webContents.once('did-finish-load', () => {
-    setSplashProgress(splashWindow, 88, 'Aplicando configurações...')
+    setSplashProgress(splashWindow, 78, 'Componentes carregados. Restaurando a sessão anterior...')
   })
 
-  const startupReadyPromise = waitForRendererStartupReady(mainWindow.webContents)
+  const startupReadyPromise = waitForRendererStartupReady(mainWindow.webContents, splashWindow)
   mainWindow.maximize()
   await mainWindow.loadURL(DEV_SERVER_URL || getAppProtocolUrl('index.html'))
   await startupReadyPromise
-  setSplashProgress(splashWindow, 100, 'Pronto para uso.')
+  setSplashProgress(splashWindow, 100, 'Inicialização concluída. Pronto para uso.')
 
   const elapsed = Date.now() - splashStartedAt
 
@@ -2548,9 +2617,30 @@ ipcMain.handle('playlist:export', (event, request) =>
 ipcMain.handle('playlist:save-to-path', (_event, packagePath, request) => savePlaylistPackageToPath(packagePath, request))
 ipcMain.handle('playlist:import', (event) => importPlaylistPackage(BrowserWindow.fromWebContents(event.sender)))
 ipcMain.handle('window:toggle-fullscreen', (event) => toggleWindowFullscreen(BrowserWindow.fromWebContents(event.sender)))
+ipcMain.handle('window:set-always-on-top', (event, shouldStayOnTop) =>
+  setWindowAlwaysOnTop(BrowserWindow.fromWebContents(event.sender), shouldStayOnTop),
+)
 ipcMain.handle('window:get-interface-zoom', () => getMainWindowInterfaceZoom())
 ipcMain.handle('window:set-interface-zoom', (_event, zoomPercent) => setMainWindowInterfaceZoom(zoomPercent))
 ipcMain.handle('window:reset-interface-zoom', () => resetMainWindowInterfaceZoom())
+ipcMain.handle('app:open-external-link', async (_event, rawUrl) => {
+  if (typeof rawUrl !== 'string') {
+    return false
+  }
+
+  try {
+    const targetUrl = new URL(rawUrl)
+
+    if (targetUrl.protocol !== 'https:') {
+      return false
+    }
+
+    await shell.openExternal(targetUrl.toString())
+    return true
+  } catch {
+    return false
+  }
+})
 ipcMain.handle('projection:list-displays', getProjectionDisplays)
 ipcMain.handle('projection:open', (_event, displayId, request) => openProjection(displayId, request))
 ipcMain.handle('projection:sync', (_event, request) => syncProjection(request))
@@ -2562,6 +2652,7 @@ ipcMain.handle('video-preview:send-to-player', (_event, request) => sendVideoPre
 ipcMain.handle('system-volume:get', getSystemVolume)
 ipcMain.handle('system-volume:set', (_event, volume) => setSystemVolume(volume))
 ipcMain.handle('system-volume:microphone-mode', () => setSystemVolume(10))
+ipcMain.handle('audio:list-capture-endpoints', () => listCaptureEndpoints())
 ipcMain.handle('lumikit:request', (_event, request) => requestLumikitWebRemote(request))
 ipcMain.handle('app:get-local-access-info', (event) => getLocalAccessInfoForUrl(event.sender.getURL()))
 ipcMain.handle('midi:native:get-state', () => broadcastNativeMidiState())

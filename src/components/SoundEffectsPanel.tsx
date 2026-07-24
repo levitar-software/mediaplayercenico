@@ -3,6 +3,7 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type CSSProperties,
   type DragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -32,12 +33,8 @@ interface MiniPlaybackGraphProps {
 function MiniPlaybackGraph({ isPlaying }: MiniPlaybackGraphProps) {
   return (
     <div className={`effect-mini-graph ${isPlaying ? 'is-playing' : ''}`} aria-hidden="true">
-      {[...Array(5)].map((_, index) => (
-        <span
-          key={index}
-          className="effect-mini-graph-bar"
-          style={{ animationDelay: `${index * 90}ms` }}
-        />
+      {[5, 9, 14, 8, 11].map((height, index) => (
+        <span key={index} className="effect-mini-graph-bar" style={{ height, animationDelay: `${index * 90}ms` }} />
       ))}
     </div>
   )
@@ -47,6 +44,8 @@ interface SoundEffectsPanelProps {
   buttons: SoundEffectButton[]
   volume: number
   buttonPlaybackStates: Record<string, 'idle' | 'loading' | 'playing' | 'paused'>
+  buttonPlaybackProgress: Record<string, number>
+  buttonPlaybackDurations: Record<string, number>
   audioOutputDevices: AudioOutputDevice[]
   getOutputDeviceLabel: (deviceId: string) => string
   onToggleMute: () => void
@@ -55,6 +54,7 @@ interface SoundEffectsPanelProps {
   onPlayButton: (buttonId: string) => void
   onPauseButton: (buttonId: string) => void
   onRestartButton: (buttonId: string, shouldPlay: boolean) => void
+  onButtonProgressChange: (buttonId: string, progress: number) => void
   onVolumeChange: (nextVolume: number) => void
   onButtonVolumeChange: (buttonId: string, nextVolume: number) => void
   onButtonRepeatAlwaysChange: (buttonId: string, repeatAlways: boolean) => void
@@ -86,6 +86,8 @@ export function SoundEffectsPanel({
   buttons,
   volume,
   buttonPlaybackStates,
+  buttonPlaybackProgress,
+  buttonPlaybackDurations,
   audioOutputDevices,
   getOutputDeviceLabel,
   onToggleMute,
@@ -94,6 +96,7 @@ export function SoundEffectsPanel({
   onPlayButton,
   onPauseButton,
   onRestartButton,
+  onButtonProgressChange,
   onVolumeChange,
   onButtonVolumeChange,
   onButtonRepeatAlwaysChange,
@@ -120,6 +123,14 @@ export function SoundEffectsPanel({
   const [dragTargetButtonId, setDragTargetButtonId] = useState<string | null>(null)
   const [draftName, setDraftName] = useState('')
   const [validationMessage, setValidationMessage] = useState('')
+
+  function formatEffectTime(seconds: number) {
+    const safeSeconds = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0
+    const minutes = Math.floor(safeSeconds / 60)
+    const remainingSeconds = safeSeconds % 60
+
+    return `${minutes}:${String(remainingSeconds).padStart(2, '0')}`
+  }
 
   useEffect(() => {
     if (!contextMenu) {
@@ -424,6 +435,11 @@ export function SoundEffectsPanel({
   }
 
   function handleButtonDragStart(event: DragEvent<HTMLDivElement>, buttonId: string) {
+    if (event.target instanceof HTMLInputElement) {
+      event.preventDefault()
+      return
+    }
+
     event.dataTransfer.effectAllowed = 'move'
     event.dataTransfer.setData(EFFECT_CARD_MIME, buttonId)
     setDragSourceButtonId(buttonId)
@@ -503,6 +519,8 @@ export function SoundEffectsPanel({
             const isPlaying = playbackState === 'playing'
             const isLoading = playbackState === 'loading'
             const isOutputDisconnected = isSavedDeviceDisconnected(button.outputDeviceId)
+            const playbackProgress = Math.min(1, Math.max(0, buttonPlaybackProgress[button.id] ?? 0))
+            const playbackDuration = buttonPlaybackDurations[button.id] ?? 0
             const primaryActionLabel = isLoading
               ? 'Carregando efeito'
               : isPlaying
@@ -589,8 +607,30 @@ export function SoundEffectsPanel({
                       onChange={(event) => onButtonVolumeChange(button.id, Number(event.target.value) / 100)}
                       onWheel={(event) => handleButtonWheel(event, button.id, button.volume)}
                       onMouseDown={(event) => handleButtonVolumeMiddleMouseDown(event, button.id, button.volume)}
+                      style={{ '--effect-card-volume-progress': `${button.volume * 100}%` } as CSSProperties}
                     />
                   </label>
+                </div>
+                <div className="effect-progress-wrapper">
+                  <span className="effect-progress-time is-current">{formatEffectTime(playbackProgress * playbackDuration)}</span>
+                  <input
+                    className="effect-progress-input"
+                    type="range"
+                    min="0"
+                    max="1000"
+                    value={Math.round(playbackProgress * 1000)}
+                    disabled={!button.audioFile || isLoading}
+                    draggable={false}
+                    onClick={(event) => event.stopPropagation()}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onDragStart={(event) => {
+                      event.preventDefault()
+                      event.stopPropagation()
+                    }}
+                    onChange={(event) => onButtonProgressChange(button.id, Number(event.target.value) / 1000)}
+                    aria-label={`Progresso do efeito ${button.name}`}
+                  />
+                  <span className="effect-progress-time is-duration">{formatEffectTime(playbackDuration)}</span>
                 </div>
               </div>
             )

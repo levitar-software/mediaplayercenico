@@ -1,0 +1,26 @@
+.number-stepper {
+  display: inline-grid;
+  grid-template-columns: 34px auto 34px;
+  align-items: center;
+  gap: 6px;
+}
+
+.number-stepper-button {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  color: #f7f3eb;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 1.08rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.number-stepper-button:hover {
+  border-color: rgba(232, 114, 55, 0.56);
+  background: rgba(232, 114, 55, 0.13);
+}

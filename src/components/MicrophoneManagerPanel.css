@@ -303,7 +303,7 @@
 
 .microphone-channel-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(194px, 194px));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-auto-rows: 134px;
   gap: 9px;
   align-content: start;
@@ -344,6 +344,18 @@
 .microphone-channel-card.is-drag-source {
   opacity: 0.52;
   transform: scale(0.985);
+}
+
+.microphone-channel-card.is-unavailable {
+  border-color: rgba(255, 255, 255, 0.05);
+  background:
+    radial-gradient(circle at top left, rgba(121, 207, 237, 0.035), transparent 34%),
+    linear-gradient(180deg, rgba(21, 24, 28, 0.9), rgba(10, 12, 15, 0.9));
+}
+
+.microphone-channel-card.is-unavailable .microphone-channel-main,
+.microphone-channel-card.is-unavailable .microphone-channel-side {
+  opacity: 0.48;
 }
 
 .microphone-channel-card.is-drop-target {
@@ -450,6 +462,14 @@
   white-space: normal;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+.microphone-channel-status {
+  color: rgba(244, 240, 232, 0.58);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .microphone-channel-icon-button {
@@ -570,7 +590,7 @@
 
 @media (max-width: 980px) {
   .microphone-channel-grid {
-    grid-template-columns: repeat(auto-fit, minmax(194px, 194px));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

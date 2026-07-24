@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { getFaderGain } from '../utils/masterFaderGain'
 import './MicrophoneManagerPanel.css'
 import comSomIcon from '../../assets/com-som.png'
 import recIcon from '../../assets/rec.png'
@@ -13,6 +14,7 @@ interface MicrophoneManagerPanelProps {
 interface MicrophoneChannel {
   deviceId: string
   label: string
+  isAvailable: boolean
   customName: string | null
   volume: number
   isMuted: boolean
@@ -20,6 +22,8 @@ interface MicrophoneChannel {
   level: number
   error: string | null
 }
+
+type NativeCaptureEndpoint = Awaited<ReturnType<Window['playerDesktop']['listCaptureEndpoints']>>[number]
 
 interface MicrophoneRuntime {
   stream: MediaStream
@@ -41,6 +45,20 @@ function getMediaDevices() {
 
 function createDeviceLabel(input: MediaDeviceInfo, index: number) {
   return input.label.trim().length > 0 ? input.label : `Microfone ${index + 1}`
+}
+
+function normalizeDeviceLabel(label: string) {
+  return label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+}
+
+function isEndpointAvailable(endpoint: NativeCaptureEndpoint) {
+  return endpoint.state === 'active'
+}
+
+function isStereoMixChannel(channel: Pick<MicrophoneChannel, 'label'>) {
+  const normalizedLabel = channel.label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+  return normalizedLabel.includes('mixagem') || normalizedLabel.includes('stereo mix')
 }
 
 function clampLevel(level: number) {
@@ -100,11 +118,18 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
 
   const shouldShowTabs = true
   const channelsById = new Map(channels.map((channel) => [channel.deviceId, channel]))
-  const channelPages = channelTabIds.map((tabIds) => tabIds.map((deviceId) => channelsById.get(deviceId)).filter(Boolean)) as [
-    MicrophoneChannel[],
-    MicrophoneChannel[],
+  const stereoMixChannels = channels.filter(isStereoMixChannel)
+  const channelPages = channelTabIds.map((tabIds) =>
+    tabIds
+      .map((deviceId) => channelsById.get(deviceId))
+      .filter((channel): channel is MicrophoneChannel => {
+        return Boolean(channel) && !isStereoMixChannel(channel as MicrophoneChannel)
+      }),
+  ) as [MicrophoneChannel[], MicrophoneChannel[]]
+  const orderedChannelPages = [
+    ...tabOrder.map((pageIndex) => channelPages[pageIndex] ?? []),
+    ...(stereoMixChannels.length > 0 ? [stereoMixChannels] : []),
   ]
-  const orderedChannelPages = tabOrder.map((pageIndex) => channelPages[pageIndex] ?? [])
   const visibleChannels = orderedChannelPages[Math.min(activeTab, orderedChannelPages.length - 1)] ?? []
 
   useEffect(() => {
@@ -126,7 +151,7 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
 
   useEffect(() => {
     setChannelTabIds((current) => {
-      const availableIds = new Set(channels.map((channel) => channel.deviceId))
+      const availableIds = new Set(channels.filter((channel) => !isStereoMixChannel(channel)).map((channel) => channel.deviceId))
       const previousTabs: [string[], string[]] = [
         current[0].filter((deviceId) => availableIds.has(deviceId)),
         current[1].filter((deviceId) => availableIds.has(deviceId)),
@@ -135,6 +160,10 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
       const nextTabs: [string[], string[]] = [[...previousTabs[0]], [...previousTabs[1]]]
 
       channels.forEach((channel) => {
+        if (isStereoMixChannel(channel)) {
+          return
+        }
+
         if (assignedIds.has(channel.deviceId)) {
           return
         }
@@ -402,16 +431,34 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
     }
 
     try {
-      const enumeratedDevices = await mediaDevices.enumerateDevices()
-      const inputDevices = enumeratedDevices.filter((device) => device.kind === 'audioinput')
+      const [enumeratedDevices, nativeEndpoints] = await Promise.all([
+        mediaDevices.enumerateDevices().catch(() => []),
+        window.playerDesktop.listCaptureEndpoints().catch(() => []),
+      ])
+      const inputDevices = enumeratedDevices.filter(
+        (device) => device.kind === 'audioinput' && device.deviceId !== 'default' && device.deviceId !== 'communications',
+      )
+      const inputDevicesByLabel = new Map(inputDevices.map((device) => [normalizeDeviceLabel(createDeviceLabel(device, 0)), device]))
+      const endpoints = nativeEndpoints.length > 0
+        ? nativeEndpoints.filter((endpoint) => endpoint.state !== 'notPresent' && endpoint.label.trim().length > 0)
+        : inputDevices.map((device, index) => ({
+            id: device.deviceId,
+            label: createDeviceLabel(device, index),
+            state: 'active' as const,
+          }))
 
       setChannels((current) =>
-        inputDevices.map((device, index) => {
-          const previousChannel = current.find((channel) => channel.deviceId === device.deviceId)
+        endpoints.map((endpoint, index) => {
+          const activeDevice = inputDevicesByLabel.get(normalizeDeviceLabel(endpoint.label))
+          const deviceId = activeDevice?.deviceId ?? `native:${endpoint.id}`
+          const previousChannel = current.find(
+            (channel) => channel.deviceId === deviceId || (channel.label === endpoint.label && !channel.isAvailable),
+          )
 
           return {
-            deviceId: device.deviceId,
-            label: createDeviceLabel(device, index),
+            deviceId,
+            label: endpoint.label.trim() || `Microfone ${index + 1}`,
+            isAvailable: Boolean(activeDevice) && isEndpointAvailable(endpoint),
             customName: previousChannel?.customName ?? null,
             volume: previousChannel?.volume ?? 0.75,
             isMuted: previousChannel?.isMuted ?? false,
@@ -422,7 +469,7 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
         }),
       )
 
-      if (inputDevices.length === 0) {
+      if (endpoints.length === 0) {
         return
       }
     } catch {
@@ -458,7 +505,7 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
       return
     }
 
-    if (!isEnabled || accessState !== 'granted') {
+    if (!channel.isAvailable || !isEnabled || accessState !== 'granted') {
       return
     }
 
@@ -527,7 +574,7 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
       return
     }
 
-    runtime.gain.gain.value = channel.isMuted ? 0 : channel.volume
+    runtime.gain.gain.value = channel.isMuted ? 0 : getFaderGain(channel.volume * 100)
 
     if (channel.isMonitoring && !runtime.isConnectedToDestination) {
       runtime.gain.connect(getAudioContext().destination)
@@ -754,6 +801,11 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
   }
 
   function handleCardDragStart(event: DragEvent<HTMLElement>, deviceId: string, visualTabIndex: number) {
+    if (isStereoMixChannel(channelsById.get(deviceId) ?? { label: '' })) {
+      event.preventDefault()
+      return
+    }
+
     setDragSourceCardId(deviceId)
     setDragSourceCardTabIndex(tabOrder[visualTabIndex] ?? visualTabIndex)
     setDragTargetCardId(null)
@@ -764,6 +816,10 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
   }
 
   function handleCardDragEnter(event: DragEvent<HTMLElement>, deviceId: string) {
+    if (isStereoMixChannel(channelsById.get(deviceId) ?? { label: '' })) {
+      return
+    }
+
     event.preventDefault()
 
     if (!dragSourceCardId || dragSourceCardId === deviceId) {
@@ -786,6 +842,10 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
   }
 
   function handleCardDrop(event: DragEvent<HTMLElement>, targetDeviceId: string, visualTabIndex: number) {
+    if (isStereoMixChannel(channelsById.get(targetDeviceId) ?? { label: '' })) {
+      return
+    }
+
     event.preventDefault()
 
     if (!dragSourceCardId || dragSourceCardId === targetDeviceId) {
@@ -818,9 +878,12 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
       <div className="microphone-panel-header">
         {shouldShowTabs ? (
           <div className="microphone-panel-tabs" role="tablist" aria-label="Páginas de microfones">
-            {orderedChannelPages.map((page, index) => (
+            {orderedChannelPages.map((page, index) => {
+              const isStereoMixTab = index === orderedChannelPages.length - 1 && stereoMixChannels.length > 0
+
+              return (
               <button
-                key={`microphone-tab-${tabOrder[index]}`}
+                key={isStereoMixTab ? 'microphone-stereo-mix-tab' : `microphone-tab-${tabOrder[index]}`}
                 className={`microphone-panel-tab ${index === activeTab ? 'is-active' : ''} ${
                   dragTargetTabIndex === index ? 'is-drop-target' : ''
                 } ${dragSourceTabIndex === index ? 'is-drag-source' : ''}`}
@@ -830,17 +893,18 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
                 aria-controls={`microphone-panel-page-${index}`}
                 id={`microphone-panel-tab-${index}`}
                 onClick={() => setActiveTab(index)}
-                draggable
-                onDragStart={(event) => handleTabDragStart(event, index)}
-                onDragEnter={(event) => handleTabDragEnter(event, index)}
-                onDragOver={handleTabDragOver}
-                onDragEnd={handleTabDragEnd}
-                onDrop={(event) => handleTabDrop(event, index)}
+                draggable={!isStereoMixTab}
+                onDragStart={isStereoMixTab ? undefined : (event) => handleTabDragStart(event, index)}
+                onDragEnter={isStereoMixTab ? undefined : (event) => handleTabDragEnter(event, index)}
+                onDragOver={isStereoMixTab ? undefined : handleTabDragOver}
+                onDragEnd={isStereoMixTab ? undefined : handleTabDragEnd}
+                onDrop={isStereoMixTab ? undefined : (event) => handleTabDrop(event, index)}
               >
-                {`Aba ${index + 1}`}
+                {isStereoMixTab ? 'Mixagem estéreo' : `Aba ${index + 1}`}
                 <span className="microphone-panel-tab-count">{page.length}</span>
               </button>
-            ))}
+              )
+            })}
           </div>
         ) : null}
         <div className="track-header-actions microphone-panel-heading-group">
@@ -869,15 +933,15 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
               </div>
             ) : null}
           </div>
-          <p className="track-kicker microphone-panel-heading">Gravação / Monitoramento</p>
+          <p className="track-kicker microphone-panel-heading">Microfones</p>
         </div>
       </div>
       <div
         className="microphone-channel-grid"
         role="list"
         aria-label="Canais de microfone"
-        id={`microphone-panel-page-${Math.min(activeTab, channelPages.length - 1)}`}
-        aria-labelledby={shouldShowTabs ? `microphone-panel-tab-${Math.min(activeTab, channelPages.length - 1)}` : undefined}
+        id={`microphone-panel-page-${activeTab}`}
+        aria-labelledby={shouldShowTabs ? `microphone-panel-tab-${activeTab}` : undefined}
       >
         {channels.length === 0 ? (
           <div className="microphone-empty-state">
@@ -891,11 +955,11 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
           visibleChannels.map((channel) => (
             <section
               key={channel.deviceId}
-              className={`microphone-channel-card ${dragSourceCardId === channel.deviceId ? 'is-drag-source' : ''} ${
+              className={`microphone-channel-card ${!channel.isAvailable ? 'is-unavailable' : ''} ${dragSourceCardId === channel.deviceId ? 'is-drag-source' : ''} ${
                 dragTargetCardId === channel.deviceId ? 'is-drop-target' : ''
               }`}
               role="listitem"
-              aria-label={channel.customName ? `${channel.customName} (${channel.label})` : channel.label}
+              aria-label={`${channel.customName ? `${channel.customName} (${channel.label})` : channel.label}${channel.isAvailable ? '' : ', indisponível'}`}
               onDragEnter={(event) => handleCardDragEnter(event, channel.deviceId)}
               onDragOver={handleCardDragOver}
               onDragEnd={handleCardDragEnd}
@@ -916,6 +980,7 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
                       >
                         <div className={`microphone-channel-copy ${channel.customName ? 'has-custom-name' : ''}`}>
                           <p className="microphone-channel-device-name">{channel.label}</p>
+                          {!channel.isAvailable ? <span className="microphone-channel-status">Não conectado</span> : null}
                           {channel.customName ? <h3 className="microphone-channel-name">{channel.customName}</h3> : null}
                         </div>
                       </div>
@@ -930,7 +995,7 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
                           className={`microphone-panel-button microphone-channel-icon-button ${channel.isMonitoring ? 'is-primary' : 'is-secondary'}`}
                           type="button"
                           onClick={() => void handleToggleMonitoring(channel.deviceId)}
-                          disabled={!isEnabled || accessState !== 'granted'}
+                          disabled={!channel.isAvailable || !isEnabled || accessState !== 'granted'}
                           aria-label={channel.isMonitoring ? `Parar audição do canal ${channel.label}` : `Ouvir canal ${channel.label}`}
                           title={channel.isMonitoring ? 'Parar Audição' : 'Ouvir'}
                         >
@@ -996,7 +1061,7 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
                           max="100"
                           value={Math.round(channel.volume * 100)}
                           onChange={(event) => handleVolumeChange(channel.deviceId, event)}
-                          disabled={!isEnabled || accessState !== 'granted'}
+                          disabled={!channel.isAvailable || !isEnabled || accessState !== 'granted'}
                           draggable={false}
                           onDragStart={(event) => {
                             event.preventDefault()
@@ -1018,7 +1083,7 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
                           }`}
                           type="button"
                           onClick={() => handleToggleMute(channel.deviceId)}
-                          disabled={!isEnabled || accessState !== 'granted'}
+                          disabled={!channel.isAvailable || !isEnabled || accessState !== 'granted'}
                           aria-label={channel.isMuted || channel.volume <= 0.0001 ? `Desmutar canal ${channel.label}` : `Mutar canal ${channel.label}`}
                           title={channel.isMuted || channel.volume <= 0.0001 ? 'Desmutar' : 'Mutar'}
                         >

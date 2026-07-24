@@ -7,6 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { NumberStepper } from './NumberStepper'
 import type { LumikitCueButton, LumikitCueButtonMode, LumikitIntegrationSettings } from '../types'
 import luzAcessaIcon from '../../assets/luz-acessa.png'
 import luzApagadaIcon from '../../assets/luz-apagada.png'
@@ -392,14 +393,14 @@ export function LumikitPanel({
                   </label>
 
                   <div className="lumikit-quick-row">
-                    <label className="track-dialog-field lumikit-number-field">
+                    <div className="track-dialog-field lumikit-number-field">
                       <span className="track-dialog-label">Página</span>
-                      <input className="track-dialog-input" type="number" min="0" value={editor.page} onChange={(event) => updateEditor({ page: event.target.value })} />
-                    </label>
-                    <label className="track-dialog-field lumikit-number-field">
+                      <NumberStepper inputClassName="track-dialog-input" min={0} value={editor.page} ariaLabel="Página" onChange={(page) => updateEditor({ page })} />
+                    </div>
+                    <div className="track-dialog-field lumikit-number-field">
                       <span className="track-dialog-label">Cue</span>
-                      <input className="track-dialog-input" type="number" min="0" value={editor.cue} onChange={(event) => updateEditor({ cue: event.target.value })} />
-                    </label>
+                      <NumberStepper inputClassName="track-dialog-input" min={0} value={editor.cue} ariaLabel="Cue" onChange={(cue) => updateEditor({ cue })} />
+                    </div>
                   </div>
 
                   <label className="lumikit-enabled-row">

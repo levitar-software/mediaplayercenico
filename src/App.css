@@ -529,6 +529,33 @@ button {
   line-height: 1.5;
 }
 
+.app-credits-message {
+  display: grid;
+  gap: 8px;
+}
+
+.app-credits-message p {
+  margin: 0;
+}
+
+.app-credits-whatsapp {
+  width: fit-content;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #e2a14f;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.app-credits-whatsapp:hover,
+.app-credits-whatsapp:focus-visible {
+  color: #ffd49c;
+  text-decoration: underline;
+  outline: none;
+}
+
 .app-info-actions {
   display: flex;
   justify-content: flex-end;

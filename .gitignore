@@ -16,6 +16,7 @@ release
 
 # Local browser-test artifacts and internal implementation notes
 .playwright-mcp/
+.portatreco
 docs/superpowers/
 
 # Editor directories and files

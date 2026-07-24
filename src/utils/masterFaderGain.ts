@@ -1,11 +1,15 @@
-const MASTER_FADER_RANGE_DB = 30
+const FADER_RANGE_DB = 60
 
-export function getMasterFaderGain(percent: number): number {
+export function getFaderGain(percent: number): number {
   const normalized = Math.min(100, Math.max(0, percent)) / 100
 
   if (normalized === 0) {
     return 0
   }
 
-  return 10 ** (((normalized - 1) * MASTER_FADER_RANGE_DB) / 20)
+  return 10 ** (((normalized - 1) * FADER_RANGE_DB) / 20)
+}
+
+export function getMasterFaderGain(percent: number): number {
+  return getFaderGain(percent)
 }

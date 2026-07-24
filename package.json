@@ -60,6 +60,10 @@
       {
         "from": "electron/system-volume.ps1",
         "to": "electron/system-volume.ps1"
+      },
+      {
+        "from": "electron/audio-endpoints.ps1",
+        "to": "electron/audio-endpoints.ps1"
       }
     ],
     "win": {

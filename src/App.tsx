@@ -62,8 +62,8 @@ import type {
 import { createPlaylistItemsFromDesktopFiles, createPlaylistItemsFromDroppedFiles, createPlaylistItemsFromImportedFiles } from './utils/audioFiles'
 import { AudioDeviceManager, type AudioOutputDevice } from './utils/audioDeviceManager'
 import { formatTime } from './utils/format'
-import { getMasterFaderGain } from './utils/masterFaderGain'
-import { getOutputVolume } from './utils/outputVolume'
+import { getFaderGain, getMasterFaderGain } from './utils/masterFaderGain'
+import { getCombinedOutputVolume, getFaderOutputVolume } from './utils/outputVolume'
 import { DEFAULT_AUDIO_OUTPUT_DEVICE_ID, OutputBusManager, OutputBusUnavailableError } from './utils/outputBusManager'
 import {
   DEFAULT_FADER_MIDDLE_CLICK_ACTION,
@@ -101,11 +101,13 @@ import type { ShortcutBinding, ShortcutConflictState } from './shortcuts/shortcu
 const DEFAULT_CROSSFADE_SECONDS = 5
 const MIN_CROSSFADE_SECONDS = 1
 const MAX_CROSSFADE_SECONDS = 15
-const MICROPHONE_MODE_TARGET_VOLUME = 0.05
-const MICROPHONE_MODE_FADE_MS = 900
+const DEFAULT_MICROPHONE_MODE_TARGET_VOLUME_PERCENT = 5
+const DEFAULT_MICROPHONE_MODE_FADE_SECONDS = 1
+const MIN_MICROPHONE_MODE_FADE_SECONDS = 1
+const MAX_MICROPHONE_MODE_FADE_SECONDS = 30
 const DEFAULT_EFFECTS_VOLUME = 0.8
 const EFFECT_BUTTON_COUNT = 10
-const PLAYER_STATE_VERSION = 10
+const PLAYER_STATE_VERSION = 11
 const MIDI_RELATIVE_STEP = 0.05
 const DEFAULT_PLAYLIST_TAB_NAME = 'Playlist 1'
 const DEFAULT_INTERFACE_ZOOM_PERCENT = 100
@@ -123,6 +125,9 @@ const FOLDER_IMPORT_MEDIA_LABELS: Record<FolderImportMediaKind, string> = {
   image: 'Imagens',
 }
 const clampVolume = (volume: number) => Math.min(1, Math.max(0, volume))
+const clampMicrophoneModeTargetVolumePercent = (volume: number) => Math.min(100, Math.max(0, Math.round(volume)))
+const clampMicrophoneModeFadeSeconds = (seconds: number) =>
+  Math.min(MAX_MICROPHONE_MODE_FADE_SECONDS, Math.max(MIN_MICROPHONE_MODE_FADE_SECONDS, Math.round(seconds)))
 const clampPreviewVisualAdjustment = (value: number) => Math.min(2, Math.max(0.4, value))
 const clampPreviewCropAxis = (value: number) => Math.min(100, Math.max(0, value))
 const clampPreviewTextOpacity = (value: number) => Math.min(1, Math.max(0, value))
@@ -461,7 +466,7 @@ interface NativeMidiStateSnapshot {
 }
 
 interface PersistedPlayerState {
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | typeof PLAYER_STATE_VERSION
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | typeof PLAYER_STATE_VERSION
   sessionItems: PersistedPlaylistFileState[]
   playlistOrder: string[]
   notesByItemKey: Record<string, string>
@@ -469,6 +474,8 @@ interface PersistedPlayerState {
   activePlaylistId: string
   tracks: Record<TrackId, PersistedTrackState>
   crossfadeSeconds: number
+  microphoneModeTargetVolumePercent: number
+  microphoneModeFadeSeconds: number
   effects: PersistedEffectsState
   trackBDisplayMode: TrackBDisplayMode
   isRecordingPanelVisible: boolean
@@ -733,7 +740,7 @@ function assignInsertionOrderFromSequence(items: PlaylistItem[]) {
 function createDefaultPersistedSoundEffectButtons(): PersistedSoundEffectButton[] {
   return Array.from({ length: EFFECT_BUTTON_COUNT }, (_unused, index) => ({
     id: `effect-${index + 1}`,
-    name: `Efeito ${index + 1}`,
+    name: `Card ${index + 1} Vazio`,
     volume: 1,
     repeatAlways: false,
     outputDeviceId: DEFAULT_AUDIO_OUTPUT_DEVICE_ID,
@@ -755,13 +762,17 @@ function createDefaultSoundEffectButtons(): SoundEffectButton[] {
   }))
 }
 
+function getDefaultSoundEffectButtonName(buttonId: string) {
+  return createDefaultPersistedSoundEffectButtons().find((button) => button.id === buttonId)?.name ?? ''
+}
+
 function normalizePersistedSoundEffectButton(
   button: Partial<PersistedSoundEffectButton> | undefined,
   index: number,
 ): PersistedSoundEffectButton {
   const fallback = createDefaultPersistedSoundEffectButtons()[index] ?? {
     id: `effect-${index + 1}`,
-    name: `Efeito ${index + 1}`,
+    name: `Card ${index + 1} Vazio`,
     volume: 1,
     repeatAlways: false,
     outputDeviceId: DEFAULT_AUDIO_OUTPUT_DEVICE_ID,
@@ -804,10 +815,16 @@ function normalizePersistedEffectsState(state?: Partial<PersistedEffectsState>):
       typeof state?.allowDirectOutputSwitchWhilePlaying === 'boolean'
         ? state.allowDirectOutputSwitchWhilePlaying
         : DEFAULT_ALLOW_DIRECT_OUTPUT_SWITCH_WHILE_PLAYING,
-    buttons: normalizedButtons.map((button, index) => ({
-      ...fallbackButtons[index],
-      ...button,
-    })),
+    buttons: normalizedButtons.map((button, index) => {
+      const fallbackButton = fallbackButtons[index]
+      const isLegacyEmptyCardName = button.filePath === null && button.name === `Efeito ${index + 1}`
+
+      return {
+        ...fallbackButton,
+        ...button,
+        name: isLegacyEmptyCardName ? fallbackButton.name : button.name,
+      }
+    }),
   }
 }
 
@@ -1005,6 +1022,7 @@ function normalizePersistedPlayerState(state?: Partial<PersistedPlayerState> | n
       state?.version !== 7 &&
       state?.version !== 8 &&
       state?.version !== 9 &&
+      state?.version !== 10 &&
       state?.version !== PLAYER_STATE_VERSION) ||
     (!hasLegacyPlaylistOrder && !hasPersistedTabs)
   ) {
@@ -1078,6 +1096,16 @@ function normalizePersistedPlayerState(state?: Partial<PersistedPlayerState> | n
     },
     crossfadeSeconds: clampCrossfadeSeconds(
       typeof state.crossfadeSeconds === 'number' ? state.crossfadeSeconds : DEFAULT_CROSSFADE_SECONDS,
+    ),
+    microphoneModeTargetVolumePercent: clampMicrophoneModeTargetVolumePercent(
+      typeof state.microphoneModeTargetVolumePercent === 'number'
+        ? state.microphoneModeTargetVolumePercent
+        : DEFAULT_MICROPHONE_MODE_TARGET_VOLUME_PERCENT,
+    ),
+    microphoneModeFadeSeconds: clampMicrophoneModeFadeSeconds(
+      typeof state.microphoneModeFadeSeconds === 'number'
+        ? state.microphoneModeFadeSeconds
+        : DEFAULT_MICROPHONE_MODE_FADE_SECONDS,
     ),
     effects: normalizePersistedEffectsState(state.effects),
     trackBDisplayMode: normalizeTrackBDisplayMode(state.trackBDisplayMode),
@@ -1233,6 +1261,8 @@ function createPersistedPlayerStateSnapshot(
   lockPassword: string,
   startupProjectorBlackoutEnabled: boolean,
   interfaceZoomPercent: InterfaceZoomPercent,
+  microphoneModeTargetVolumePercent = DEFAULT_MICROPHONE_MODE_TARGET_VOLUME_PERCENT,
+  microphoneModeFadeSeconds = DEFAULT_MICROPHONE_MODE_FADE_SECONDS,
 ): PersistedPlayerState {
   const activePlaylist =
     playlistTabs.find((tab) => tab.id === activePlaylistId) ??
@@ -1254,6 +1284,8 @@ function createPersistedPlayerStateSnapshot(
       B: normalizePersistedTrackState(tracks.B),
     },
     crossfadeSeconds: clampCrossfadeSeconds(crossfadeSeconds),
+    microphoneModeTargetVolumePercent: clampMicrophoneModeTargetVolumePercent(microphoneModeTargetVolumePercent),
+    microphoneModeFadeSeconds: clampMicrophoneModeFadeSeconds(microphoneModeFadeSeconds),
     effects: {
       enabled: effects.enabled,
       volume: clampVolume(effects.volume),
@@ -1323,6 +1355,7 @@ function createFactoryPersistedPlayerState(): PersistedPlayerState {
     '',
     true,
     DEFAULT_INTERFACE_ZOOM_PERCENT,
+    DEFAULT_MICROPHONE_MODE_TARGET_VOLUME_PERCENT,
   )
 }
 
@@ -1410,15 +1443,27 @@ async function restorePlaylistItemsFromPersistedTab(persistedTab: PersistedPlayl
   })
 }
 
-async function restorePlaylistTabsFromPersistedState(persistedState: PersistedPlayerState) {
+async function restorePlaylistTabsFromPersistedState(
+  persistedState: PersistedPlayerState,
+  onTabRestored?: (completedCount: number, totalCount: number, restoredTabName: string, pendingTabNames: string[]) => void,
+) {
+  const pendingTabNames = new Set(persistedState.playlistTabs.map((tab) => tab.name))
+  let completedCount = 0
   const restoredTabs = await Promise.all(
-    persistedState.playlistTabs.map(async (persistedTab) => ({
-      id: persistedTab.id,
-      name: persistedTab.name,
-      color: persistedTab.color,
-      saveTarget: normalizeSavePlaylistTarget(persistedTab.saveTarget),
-      items: await restorePlaylistItemsFromPersistedTab(persistedTab),
-    })),
+    persistedState.playlistTabs.map(async (persistedTab) => {
+      const restoredTab = {
+        id: persistedTab.id,
+        name: persistedTab.name,
+        color: persistedTab.color,
+        saveTarget: normalizeSavePlaylistTarget(persistedTab.saveTarget),
+        items: await restorePlaylistItemsFromPersistedTab(persistedTab),
+      }
+
+      completedCount += 1
+      pendingTabNames.delete(persistedTab.name)
+      onTabRestored?.(completedCount, persistedState.playlistTabs.length, persistedTab.name, [...pendingTabNames])
+      return restoredTab
+    }),
   )
   const nextTabs = restoredTabs.length > 0 ? restoredTabs : [createPlaylistTab(DEFAULT_PLAYLIST_TAB_NAME)]
   const nextActivePlaylistId =
@@ -1568,7 +1613,7 @@ function App() {
   const volumeFadeFramesRef = useRef<Record<string, number | null>>({})
   const volumeFadeValuesRef = useRef<Record<string, number>>({})
   const volumeFadeTargetsRef = useRef<Record<string, number | null>>({})
-  const microphoneModePreviousVolumesRef = useRef<Partial<Record<TrackId, number>> | null>(null)
+  const microphoneModePreviousVolumesRef = useRef<number | null>(null)
   const lastTrackAudibleVolumeRef = useRef<Record<TrackId, number>>({
     A: 0.8,
     B: 0.8,
@@ -1637,7 +1682,7 @@ function App() {
   const [privatePreviewOutputDeviceId, setPrivatePreviewOutputDeviceId] = useState(DEFAULT_AUDIO_OUTPUT_DEVICE_ID)
   const [privatePreviewPosition, setPrivatePreviewPosition] = useState<PrivatePreviewPosition>({ x: 0, y: 0 })
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
-  const [infoDialog, setInfoDialog] = useState<{ title: string; message: string } | null>(null)
+  const [infoDialog, setInfoDialog] = useState<{ title: string; message: string; kind?: 'credits' } | null>(null)
   const [activeSettingsTab, setActiveSettingsTab] = useState<SettingsTabId>('audio')
   const [activeAudioSettingsSubTab, setActiveAudioSettingsSubTab] = useState<AudioSettingsSubTabId>('audio-output')
   const [activeShortcutSettingsSubTab, setActiveShortcutSettingsSubTab] = useState<ShortcutSettingsSubTabId>('shortcut-bindings')
@@ -1678,6 +1723,8 @@ function App() {
   const [lumikitNotice, setLumikitNotice] = useState<{ message: string; kind: 'success' | 'error' } | null>(null)
   const [settingsMessageDialog, setSettingsMessageDialog] = useState<SettingsMessageDialogState | null>(null)
   const [soundEffectPlaybackStates, setSoundEffectPlaybackStates] = useState<Record<string, SoundEffectPlaybackState>>({})
+  const [soundEffectPlaybackProgress, setSoundEffectPlaybackProgress] = useState<Record<string, number>>({})
+  const [soundEffectPlaybackDurations, setSoundEffectPlaybackDurations] = useState<Record<string, number>>({})
   const [lockPassword, setLockPassword] = useState('')
   const [isSystemLocked, setIsSystemLocked] = useState(false)
   const [lockScreenPassword, setLockScreenPassword] = useState('')
@@ -1703,6 +1750,12 @@ function App() {
   const [isLoadingLibrary, setIsLoadingLibrary] = useState(false)
   const [masterVolume, setMasterVolume] = useState(100)
   const [isMicrophoneModeActive, setIsMicrophoneModeActive] = useState(false)
+  const [microphoneModeTargetVolumePercent, setMicrophoneModeTargetVolumePercent] = useState(
+    persistedStateRef.current?.microphoneModeTargetVolumePercent ?? DEFAULT_MICROPHONE_MODE_TARGET_VOLUME_PERCENT,
+  )
+  const [microphoneModeFadeSeconds, setMicrophoneModeFadeSeconds] = useState(
+    persistedStateRef.current?.microphoneModeFadeSeconds ?? DEFAULT_MICROPHONE_MODE_FADE_SECONDS,
+  )
   const [isStartupReady, setIsStartupReady] = useState(false)
   const [trackBAudioRedirectPrompt, setTrackBAudioRedirectPrompt] = useState<TrackBAudioRedirectPromptState | null>(null)
   const [visualMediaRedirectPrompt, setVisualMediaRedirectPrompt] = useState<VisualMediaRedirectPromptState | null>(null)
@@ -1954,8 +2007,21 @@ function App() {
   useEffect(() => {
     let isActive = true
 
+    const reportStartupProgress = (progress: number, message: string) => {
+      if (isActive) {
+        window.playerDesktop.notifyStartupProgress(progress, message)
+      }
+    }
+
     async function restoreLastOpenedState() {
+      reportStartupProgress(80, 'Lendo o estado salvo da última sessão...')
       const persistedState = await readPersistedPlayerState()
+      reportStartupProgress(
+        82,
+        persistedState
+          ? 'Estado salvo encontrado. Lendo a escala da interface...'
+          : 'Nenhuma sessão anterior encontrada. Preparando uma sessão vazia...',
+      )
       const restoredInterfaceZoomPercent = normalizeInterfaceZoomPercent(
         await window.playerDesktop.getInterfaceZoom().catch(() => persistedState?.interfaceZoomPercent ?? DEFAULT_INTERFACE_ZOOM_PERCENT),
       )
@@ -1965,8 +2031,13 @@ function App() {
       }
 
       persistedStateRef.current = persistedState
+      reportStartupProgress(84, 'Aplicando volumes, tempos e preferências gerais...')
       setInterfaceZoomPercent(restoredInterfaceZoomPercent)
       setCrossfadeSeconds(persistedState?.crossfadeSeconds ?? DEFAULT_CROSSFADE_SECONDS)
+      setMicrophoneModeTargetVolumePercent(
+        persistedState?.microphoneModeTargetVolumePercent ?? DEFAULT_MICROPHONE_MODE_TARGET_VOLUME_PERCENT,
+      )
+      setMicrophoneModeFadeSeconds(persistedState?.microphoneModeFadeSeconds ?? DEFAULT_MICROPHONE_MODE_FADE_SECONDS)
       setIsEffectsModeEnabled(persistedState?.effects.enabled ?? false)
       setSoundEffectsVolume(persistedState?.effects.volume ?? DEFAULT_EFFECTS_VOLUME)
       setDefaultSoundEffectOutputDeviceId(persistedState?.effects.defaultOutputDeviceId ?? DEFAULT_AUDIO_OUTPUT_DEVICE_ID)
@@ -1979,6 +2050,7 @@ function App() {
       const persistedTrackBOutputDeviceId = normalizeAudioOutputDeviceId(persistedState?.trackBOutputDeviceId)
       const persistedPrivatePreviewOutputDeviceId = normalizeAudioOutputDeviceId(persistedState?.privatePreviewOutputDeviceId)
 
+      reportStartupProgress(86, 'Restaurando as saídas de áudio das Pistas e da pré-escuta...')
       setTrackAOutputDeviceId(
         persistedTrackAOutputDeviceId !== DEFAULT_AUDIO_OUTPUT_DEVICE_ID &&
           isAudioOutputDeviceDisconnected(persistedTrackAOutputDeviceId)
@@ -1998,6 +2070,7 @@ function App() {
           : persistedPrivatePreviewOutputDeviceId,
       )
       setPrivatePreviewPosition(normalizePrivatePreviewPosition(persistedState?.privatePreviewPosition))
+      reportStartupProgress(88, 'Restaurando atalhos de teclado, mouse, MIDI e bloqueio...')
       setCustomShortcuts(normalizeShortcutBindings(persistedState?.customShortcuts))
       setMidiSettings(normalizeMidiSettings(persistedState?.midiSettings))
       setIsMouseWheelFadersEnabled(persistedState?.mouseWheelFadersEnabled ?? DEFAULT_MOUSE_WHEEL_FADERS_ENABLED)
@@ -2014,6 +2087,8 @@ function App() {
       setLumikitButtons(restoredLumikitState.buttons)
 
       try {
+        const configuredEffectCount = persistedState?.effects.buttons.filter((button) => Boolean(button.filePath)).length ?? 0
+        reportStartupProgress(90, `Restaurando 10 Cards de efeitos sonoros (${configuredEffectCount} com mídia)...`)
         const restoredEffectButtons = persistedState
           ? await restoreSoundEffectButtonsFromPersistedState(persistedState)
           : createDefaultSoundEffectButtons()
@@ -2025,11 +2100,13 @@ function App() {
         setSoundEffectButtons(restoredEffectButtons)
       } catch {
         if (isActive) {
+          reportStartupProgress(91, 'Não foi possível restaurar alguns efeitos. Usando Cards vazios...')
           setSoundEffectButtons(createDefaultSoundEffectButtons())
         }
       }
 
       if (!persistedState) {
+        reportStartupProgress(99, 'Sessão vazia preparada. Finalizando a interface...')
         hasLoadedPersistedStateRef.current = true
         setIsStartupReady(true)
         return
@@ -2038,8 +2115,25 @@ function App() {
       setIsLoadingLibrary(true)
 
       try {
+        const playlistCount = persistedState.playlistTabs.length
+        const mediaCount = persistedState.playlistTabs.reduce((total, tab) => total + tab.sessionItems.length, 0)
+        reportStartupProgress(
+          92,
+          `Localizando ${mediaCount} mídia${mediaCount === 1 ? '' : 's'} em ${playlistCount} aba${playlistCount === 1 ? '' : 's'}...`,
+        )
         const { tabs: restoredTabs, activePlaylistId: restoredActivePlaylistId } =
-          await restorePlaylistTabsFromPersistedState(persistedState)
+          await restorePlaylistTabsFromPersistedState(
+            persistedState,
+            (completedCount, totalCount, restoredTabName, pendingTabNames) => {
+              const pendingSummary = pendingTabNames.length > 0
+                ? ` Aguardando: ${pendingTabNames.join(', ')}.`
+                : ''
+              reportStartupProgress(
+                92 + (completedCount / Math.max(1, totalCount)) * 3,
+                `Aba “${restoredTabName}” restaurada (${completedCount}/${totalCount}).${pendingSummary}`,
+              )
+            },
+          )
 
         if (!isActive) {
           for (const restoredTab of restoredTabs) {
@@ -2052,6 +2146,7 @@ function App() {
         const restoredActivePlaylist =
           restoredTabs.find((tab) => tab.id === restoredActivePlaylistId) ?? restoredTabs[0] ?? createPlaylistTab(DEFAULT_PLAYLIST_TAB_NAME)
         const restoredItems = restoredActivePlaylist.items
+        reportStartupProgress(95, 'Mídias localizadas. Reconstruindo as Pistas A e B e os players visuais...')
         const restoredTracks = createTracksFromPersistedState(restoredItems, persistedState)
         const restoredVideoTrack =
           persistedState.trackBDisplayMode === 'video' && restoredTracks.B.loadedItem && isVideoPlaylistItem(restoredTracks.B.loadedItem)
@@ -2097,6 +2192,7 @@ function App() {
         setImagePlayRequestToken(0)
       } catch {
         if (isActive) {
+          reportStartupProgress(96, 'Falha ao restaurar a playlist anterior. Criando uma aba vazia...')
           const fallbackTab = createPlaylistTab(DEFAULT_PLAYLIST_TAB_NAME)
 
           setPlaylistTabs((currentTabs) => {
@@ -2123,6 +2219,7 @@ function App() {
         }
       } finally {
         if (isActive) {
+          reportStartupProgress(99, 'Estado restaurado. Finalizando a renderização da interface...')
           setIsLoadingLibrary(false)
           hasLoadedPersistedStateRef.current = true
           setIsStartupReady(true)
@@ -2375,7 +2472,7 @@ function App() {
       trackPlayerRefs.current.B?.setVolumeNow(tracksRef.current.B.volume)
     }
 
-    privatePreviewAudioRef.current && (privatePreviewAudioRef.current.volume = clampVolume(privatePreviewLastAudibleVolumeRef.current * effectiveMasterGain))
+    privatePreviewAudioRef.current && (privatePreviewAudioRef.current.volume = getFaderOutputVolume(privatePreviewLastAudibleVolumeRef.current, effectiveMasterGain))
     bellAudioRef.current && (bellAudioRef.current.volume = effectiveMasterGain)
 
     for (const button of soundEffectButtonsRef.current) {
@@ -2385,7 +2482,7 @@ function App() {
         continue
       }
 
-      playback.audio.volume = clampVolume(soundEffectsVolume * clampVolume(button.volume) * effectiveMasterGain)
+      playback.audio.volume = getCombinedOutputVolume(getFaderGain(soundEffectsVolume * 100), getFaderGain(button.volume * 100), effectiveMasterGain)
     }
   }, [masterGainFactor, soundEffectsVolume])
 
@@ -2660,7 +2757,7 @@ function App() {
         continue
       }
 
-      playback.audio.volume = getOutputVolume(soundEffectsVolume * clampVolume(button.volume), masterGainFactor)
+      playback.audio.volume = getCombinedOutputVolume(getFaderGain(soundEffectsVolume * 100), getFaderGain(button.volume * 100), masterGainFactor)
       playback.audio.loop = button.repeatAlways
     }
   }, [masterGainFactor, soundEffectButtons, soundEffectsVolume])
@@ -2743,6 +2840,8 @@ function App() {
       lockPassword,
       startupProjectorBlackoutEnabled,
       interfaceZoomPercent,
+      microphoneModeTargetVolumePercent,
+      microphoneModeFadeSeconds,
     )
 
     persistedStateRef.current = nextState
@@ -2767,6 +2866,8 @@ function App() {
     lockPassword,
     startupProjectorBlackoutEnabled,
     interfaceZoomPercent,
+    microphoneModeTargetVolumePercent,
+    microphoneModeFadeSeconds,
     trackAOutputDeviceId,
     trackBOutputDeviceId,
     privatePreviewOutputDeviceId,
@@ -2898,6 +2999,7 @@ function App() {
     playback.audio.removeAttribute('src')
     playback.audio.load()
     delete soundEffectPlaybackRefs.current[buttonId]
+    setSoundEffectPlaybackProgress((current) => ({ ...current, [buttonId]: 0 }))
     setSoundEffectPlaybackState(buttonId, 'idle')
   }
 
@@ -2982,7 +3084,7 @@ function App() {
       setSoundEffectPlaybackState(button.id, 'loading')
 
       try {
-        existingPlayback.audio.volume = clampVolume(soundEffectsVolume * clampVolume(button.volume) * clampVolume(masterGainFactor))
+        existingPlayback.audio.volume = getCombinedOutputVolume(getFaderGain(soundEffectsVolume * 100), getFaderGain(button.volume * 100), masterGainFactor)
         existingPlayback.audio.loop = button.repeatAlways
         await existingPlayback.audio.play()
 
@@ -3014,7 +3116,7 @@ function App() {
         setSinkId?: (sinkId: string) => Promise<void>
       }
       audio.preload = 'auto'
-      audio.volume = clampVolume(soundEffectsVolume * clampVolume(button.volume) * clampVolume(masterGainFactor))
+      audio.volume = getCombinedOutputVolume(getFaderGain(soundEffectsVolume * 100), getFaderGain(button.volume * 100), masterGainFactor)
       audio.loop = button.repeatAlways
 
       await applySoundEffectOutputDevice(audio, button, effectiveDeviceId)
@@ -3032,12 +3134,28 @@ function App() {
       }
 
       soundEffectPlaybackRefs.current[button.id] = playback
+      const updateProgress = () => {
+        const duration = audio.duration
+
+        if (!Number.isFinite(duration) || duration <= 0) {
+          return
+        }
+
+        setSoundEffectPlaybackProgress((current) => ({
+          ...current,
+          [button.id]: Math.min(1, Math.max(0, audio.currentTime / duration)),
+        }))
+        setSoundEffectPlaybackDurations((current) => ({ ...current, [button.id]: duration }))
+      }
+      audio.onloadedmetadata = updateProgress
+      audio.ontimeupdate = updateProgress
       audio.onended = () => {
         if (playback.manualStop || soundEffectPlaybackRefs.current[button.id] !== playback) {
           return
         }
 
         delete soundEffectPlaybackRefs.current[button.id]
+        setSoundEffectPlaybackProgress((current) => ({ ...current, [button.id]: 0 }))
         setSoundEffectPlaybackState(button.id, 'idle')
       }
       audio.onerror = () => {
@@ -3046,6 +3164,7 @@ function App() {
         }
 
         delete soundEffectPlaybackRefs.current[button.id]
+        setSoundEffectPlaybackProgress((current) => ({ ...current, [button.id]: 0 }))
         setSoundEffectPlaybackState(button.id, 'idle')
         setSoundEffectOutputNotice(`Não foi possível reproduzir ${button.name}.`)
       }
@@ -3090,38 +3209,6 @@ function App() {
       window.cancelAnimationFrame(microphoneFadeFrameRef.current)
       microphoneFadeFrameRef.current = null
     }
-  }
-
-  function animateTrackVolumes(targetVolumes: Record<TrackId, number>, durationMs: number, onComplete?: () => void) {
-    cancelMicrophoneFadeAnimation()
-
-    const startVolumes = {
-      A: clampVolume(tracks.A.volume),
-      B: clampVolume(tracks.B.volume),
-    }
-    const startedAt = performance.now()
-
-    function tick(now: number) {
-      const elapsed = now - startedAt
-      const progress = Math.min(1, elapsed / durationMs)
-      const easedProgress = 1 - Math.pow(1 - progress, 3)
-
-      applyTrackVolumes({
-        A: startVolumes.A + (targetVolumes.A - startVolumes.A) * easedProgress,
-        B: startVolumes.B + (targetVolumes.B - startVolumes.B) * easedProgress,
-      })
-
-      if (progress < 1) {
-        microphoneFadeFrameRef.current = window.requestAnimationFrame(tick)
-        return
-      }
-
-      microphoneFadeFrameRef.current = null
-      applyTrackVolumes(targetVolumes)
-      onComplete?.()
-    }
-
-    microphoneFadeFrameRef.current = window.requestAnimationFrame(tick)
   }
 
   function applyTrackVolumes(nextVolumes: Record<TrackId, number>) {
@@ -4075,12 +4162,14 @@ function App() {
     setLockScreenPassword('')
     setLockScreenError('')
     setIsSystemLocked(true)
+    void window.playerDesktop.setAlwaysOnTop(true)
   }
 
   function unlockSystem() {
     setIsSystemLocked(false)
     setLockScreenPassword('')
     setLockScreenError('')
+    void window.playerDesktop.setAlwaysOnTop(false)
   }
 
   function handleUnlockSystem() {
@@ -4439,6 +4528,18 @@ function App() {
     setInfoDialog(null)
   }
 
+  function handleOpenHelp() {
+    setInfoDialog({
+      title: 'Ajuda',
+      message: 'Créditos do Media Player Show.',
+      kind: 'credits',
+    })
+  }
+
+  function handleOpenCreditsWhatsapp() {
+    void window.playerDesktop.openExternalLink('https://wa.me/5519993656687')
+  }
+
   function handleMainTrackOutputWarning(trackId: TrackId, message: string) {
     setInfoDialog({
       title: trackId === 'A' ? 'Pista A' : 'Pista B',
@@ -4530,7 +4631,7 @@ function App() {
     previewAudio.pause()
     previewAudio.currentTime = 0
     previewAudio.src = item.objectUrl
-    previewAudio.volume = 1
+    previewAudio.volume = getFaderOutputVolume(1, masterGainFactor)
     previewAudio.preload = 'auto'
     setPrivatePreviewPlayer({
       itemName: item.name,
@@ -4654,7 +4755,7 @@ function App() {
     )
 
     if (previewAudio) {
-      previewAudio.volume = clampedVolume
+      previewAudio.volume = getFaderOutputVolume(clampedVolume, masterGainFactor)
     }
 
     setPrivatePreviewPlayer((current) => (current ? { ...current, volume: clampedVolume } : current))
@@ -5661,12 +5762,15 @@ function App() {
 
   function handleRemoveSoundEffectAudio(buttonId: string) {
     stopSoundEffectInstance(buttonId, 'idle')
+    setSoundEffectPlaybackProgress((current) => ({ ...current, [buttonId]: 0 }))
+    setSoundEffectPlaybackDurations((current) => ({ ...current, [buttonId]: 0 }))
 
     setSoundEffectButtons((current) =>
       current.map((button) =>
         button.id === buttonId
           ? {
               ...button,
+              name: getDefaultSoundEffectButtonName(button.id),
               audioFile: null,
             }
           : button,
@@ -5718,7 +5822,12 @@ function App() {
     })
   }
 
-  function handleAssignPlaylistItemToSoundEffect(buttonId: string, itemId: string) {
+  function handleAssignPlaylistItemToSoundEffect(
+    buttonId: string,
+    itemId: string,
+    previousButtonId: string | null = null,
+    moveCurrentToButtonId: string | null = null,
+  ) {
     const playlistItem = playlistItemsRef.current.find((item) => item.id === itemId)
 
     if (!playlistItem?.filePath) {
@@ -5740,10 +5849,41 @@ function App() {
 
     const displayName = stripSortableExtension(playlistItem.name)
 
+    // A mídia enviada pela playlist ocupa somente um Card de efeitos por vez.
+    // Interrompe qualquer instância anterior antes de liberar o Card de origem.
+    const sourceButtonIds = soundEffectButtons
+      .filter(
+        (button) =>
+          button.id !== buttonId &&
+          (button.id === previousButtonId || button.audioFile?.path === playlistItem.filePath),
+      )
+      .map((button) => button.id)
+    sourceButtonIds.forEach((sourceButtonId) => stopSoundEffectInstance(sourceButtonId, 'idle'))
+    if (sourceButtonIds.length > 0) {
+      setSoundEffectPlaybackProgress((current) => ({
+        ...current,
+        ...Object.fromEntries(sourceButtonIds.map((sourceButtonId) => [sourceButtonId, 0])),
+      }))
+      setSoundEffectPlaybackDurations((current) => ({
+        ...current,
+        ...Object.fromEntries(sourceButtonIds.map((sourceButtonId) => [sourceButtonId, 0])),
+      }))
+    }
     stopSoundEffectInstance(buttonId, 'idle')
+    if (moveCurrentToButtonId) {
+      stopSoundEffectInstance(moveCurrentToButtonId, 'idle')
+    }
 
-    setSoundEffectButtons((current) =>
-      current.map((button) =>
+    setSoundEffectButtons((current) => {
+      const targetButton = current.find((button) => button.id === buttonId)
+      const shouldMoveCurrent = Boolean(
+        moveCurrentToButtonId &&
+          moveCurrentToButtonId !== buttonId &&
+          targetButton?.audioFile &&
+          !current.find((button) => button.id === moveCurrentToButtonId)?.audioFile,
+      )
+
+      return current.map((button) =>
         button.id === buttonId
           ? {
               ...button,
@@ -5751,9 +5891,24 @@ function App() {
               outputDeviceId: button.audioFile ? button.outputDeviceId : defaultSoundEffectOutputDeviceId,
               audioFile,
             }
-          : button,
-      ),
-    )
+          : shouldMoveCurrent && button.id === moveCurrentToButtonId && targetButton
+            ? {
+                ...button,
+                name: targetButton.name,
+                volume: targetButton.volume,
+                repeatAlways: targetButton.repeatAlways,
+                outputDeviceId: targetButton.outputDeviceId,
+                audioFile: targetButton.audioFile,
+              }
+          : button.id === previousButtonId || button.audioFile?.path === playlistItem.filePath
+            ? {
+                ...button,
+                name: getDefaultSoundEffectButtonName(button.id),
+                audioFile: null,
+            }
+            : button,
+      )
+    })
   }
 
   function setSoundEffectPlaybackState(buttonId: string, nextState: SoundEffectPlaybackState) {
@@ -5767,6 +5922,18 @@ function App() {
         [buttonId]: nextState,
       }
     })
+  }
+
+  function handleSoundEffectProgressChange(buttonId: string, progress: number) {
+    const playback = soundEffectPlaybackRefs.current[buttonId]
+
+    if (!playback || !Number.isFinite(playback.audio.duration) || playback.audio.duration <= 0) {
+      return
+    }
+
+    const clampedProgress = Math.min(1, Math.max(0, progress))
+    playback.audio.currentTime = playback.audio.duration * clampedProgress
+    setSoundEffectPlaybackProgress((current) => ({ ...current, [buttonId]: clampedProgress }))
   }
 
   function handlePlaySoundEffect(buttonId: string) {
@@ -5811,6 +5978,7 @@ function App() {
         playback.audio.currentTime = 0
       }
 
+      setSoundEffectPlaybackProgress((current) => ({ ...current, [buttonId]: 0 }))
       setSoundEffectPlaybackState(buttonId, 'paused')
       return
     }
@@ -7174,55 +7342,51 @@ function App() {
     setMasterVolume(clampedVolume)
   }
 
+  function animateMasterVolume(targetVolume: number, onComplete?: () => void) {
+    cancelMicrophoneFadeAnimation()
+
+    const startVolume = masterVolume
+    const clampedTargetVolume = Math.max(0, Math.min(100, targetVolume))
+    const startedAt = performance.now()
+
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - startedAt) / (microphoneModeFadeSeconds * 1000))
+      const nextVolume = startVolume + (clampedTargetVolume - startVolume) * progress
+
+      void handleMasterVolumeChange(nextVolume)
+
+      if (progress < 1) {
+        microphoneFadeFrameRef.current = window.requestAnimationFrame(tick)
+        return
+      }
+
+      microphoneFadeFrameRef.current = null
+      void handleMasterVolumeChange(clampedTargetVolume)
+      onComplete?.()
+    }
+
+    microphoneFadeFrameRef.current = window.requestAnimationFrame(tick)
+  }
+
   function handleMicrophoneMode() {
     if (isMicrophoneModeActive) {
-      const previousVolumes = microphoneModePreviousVolumesRef.current
+      const previousVolume = microphoneModePreviousVolumesRef.current
 
-      if (!previousVolumes) {
+      if (previousVolume === null) {
         setIsMicrophoneModeActive(false)
         return
       }
 
-      animateTrackVolumes(
-        {
-          A: previousVolumes.A ?? clampVolume(tracks.A.volume),
-          B: previousVolumes.B ?? clampVolume(tracks.B.volume),
-        },
-        MICROPHONE_MODE_FADE_MS,
-        () => {
-          setIsMicrophoneModeActive(false)
-          microphoneModePreviousVolumesRef.current = null
-        },
-      )
+      animateMasterVolume(previousVolume, () => {
+        setIsMicrophoneModeActive(false)
+        microphoneModePreviousVolumesRef.current = null
+      })
       return
     }
 
-    const eligibleTrackIds = (['A', 'B'] as const).filter((trackId) => {
-      const track = tracks[trackId]
-
-      return track.isPlaying && clampVolume(track.volume) > 0
-    })
-
-    if (eligibleTrackIds.length === 0) {
-      microphoneModePreviousVolumesRef.current = null
-      setIsMicrophoneModeActive(false)
-      return
-    }
-
-    const previousVolumes: Partial<Record<TrackId, number>> = {}
-    const targetVolumes: Record<TrackId, number> = {
-      A: clampVolume(tracks.A.volume),
-      B: clampVolume(tracks.B.volume),
-    }
-
-    for (const trackId of eligibleTrackIds) {
-      previousVolumes[trackId] = clampVolume(tracks[trackId].volume)
-      targetVolumes[trackId] = MICROPHONE_MODE_TARGET_VOLUME
-    }
-
-    microphoneModePreviousVolumesRef.current = previousVolumes
+    microphoneModePreviousVolumesRef.current = masterVolume
     setIsMicrophoneModeActive(true)
-    animateTrackVolumes(targetVolumes, MICROPHONE_MODE_FADE_MS)
+    animateMasterVolume(microphoneModeTargetVolumePercent)
   }
 
   const trackAIndex = getPlaylistItemIndex(playlistItems, tracks.A.loadedItem)
@@ -7426,6 +7590,12 @@ function App() {
               onMasterVolumeChange={handleMasterVolumeChange}
               onMicrophoneMode={handleMicrophoneMode}
               isMicrophoneModeActive={isMicrophoneModeActive}
+              microphoneModeTargetVolumePercent={microphoneModeTargetVolumePercent}
+              onMicrophoneModeTargetVolumePercentChange={setMicrophoneModeTargetVolumePercent}
+              microphoneModeFadeSeconds={microphoneModeFadeSeconds}
+              onMicrophoneModeFadeSecondsChange={setMicrophoneModeFadeSeconds}
+              minMicrophoneModeFadeSeconds={MIN_MICROPHONE_MODE_FADE_SECONDS}
+              maxMicrophoneModeFadeSeconds={MAX_MICROPHONE_MODE_FADE_SECONDS}
               isFaderWheelEnabled={isMouseWheelFadersEnabled}
               faderWheelSensitivity={mouseWheelFaderSensitivity}
               faderMiddleClickAction={faderMiddleClickAction}
@@ -7438,6 +7608,8 @@ function App() {
                   buttons={soundEffectButtons}
                   volume={soundEffectsVolume}
                   buttonPlaybackStates={soundEffectPlaybackStates}
+                  buttonPlaybackProgress={soundEffectPlaybackProgress}
+                  buttonPlaybackDurations={soundEffectPlaybackDurations}
                   audioOutputDevices={audioOutputDevices}
                   getOutputDeviceLabel={getAudioOutputDeviceLabel}
                   onToggleMute={handleToggleSoundEffectsMute}
@@ -7446,6 +7618,7 @@ function App() {
                   onPlayButton={handlePlaySoundEffect}
                   onPauseButton={handlePauseSoundEffect}
                   onRestartButton={handleRestartSoundEffect}
+                  onButtonProgressChange={handleSoundEffectProgressChange}
                   onVolumeChange={handleSoundEffectsVolumeChange}
                   onButtonVolumeChange={handleSoundEffectButtonVolumeChange}
                   onButtonRepeatAlwaysChange={handleSoundEffectButtonRepeatAlwaysChange}
@@ -7661,6 +7834,9 @@ function App() {
           onClosePlaylist={handleClosePlaylistTab}
           onMovePlaylist={handleMovePlaylistTab}
           onAssignToTrack={assignItemToTrack}
+          soundEffectCards={soundEffectButtons.map((button) => ({ id: button.id, filePath: button.audioFile?.path ?? null }))}
+          onAssignPlaylistItemToSoundEffect={handleAssignPlaylistItemToSoundEffect}
+          onRemoveSoundEffectAudio={handleRemoveSoundEffectAudio}
           onSendToVideoPlayer={handleSendItemToVideoPlayer}
           onSendToImagePlayer={handleSendItemToImagePlayer}
           onExecuteOnTrack={executePlaylistItemOnTrack}
@@ -7668,6 +7844,12 @@ function App() {
           trackStates={{
             A: { isPlaying: tracks.A.isPlaying, volume: tracks.A.volume },
             B: { isPlaying: tracks.B.isPlaying, volume: tracks.B.volume },
+          }}
+          assignedTrackItemIds={{
+            A: tracks.A.loadedItem?.id ?? null,
+            B: tracks.B.loadedItem?.id ?? null,
+            video: videoTrack.loadedItem?.id ?? null,
+            image: imageTrack.loadedItem?.id ?? null,
           }}
           trackVolumes={{ A: tracks.A.volume, B: tracks.B.volume }}
           onDropDesktopFiles={prependDroppedFilesToPlaylist}
@@ -7682,6 +7864,7 @@ function App() {
           onClearCache={handleClearCache}
           onToggleFullscreen={handleToggleFullscreen}
           onOpenSettings={() => setIsSettingsOpen(true)}
+          onOpenHelp={handleOpenHelp}
           onLockSystem={handleLockSystem}
           canSaveCurrentPlaylist={Boolean(saveTarget)}
           onSaveCurrentPlaylist={handleSaveCurrentPlaylist}
@@ -7860,7 +8043,17 @@ function App() {
               <header className="app-info-header">
                 <span className="app-info-kicker">{infoDialog.title.toUpperCase()}</span>
               </header>
-              <p className="app-info-message">{infoDialog.message}</p>
+              {infoDialog.kind === 'credits' ? (
+                <div className="app-info-message app-credits-message">
+                  <p>Desenvolvido por Guto Oliveira</p>
+                  <button className="app-credits-whatsapp" type="button" onClick={handleOpenCreditsWhatsapp}>
+                    WhatsApp 19993656687
+                  </button>
+                  <p>guto.teatro@gmail.com</p>
+                </div>
+              ) : (
+                <p className="app-info-message">{infoDialog.message}</p>
+              )}
               <div className="app-info-actions">
                 <button className="app-info-close" type="button" onClick={handleCloseInfoDialog}>
                   Fechar
@@ -7997,7 +8190,7 @@ function App() {
                       setActiveShortcutSettingsSubTab('shortcut-bindings')
                     }}
                   >
-                    Teclas de Atalhos e Controladoras MIDI
+                    Teclado, Mouse e MIDI
                   </button>
                   <button
                     className={`app-settings-tab ${activeSettingsTab === 'integrations' ? 'is-active' : ''}`}
@@ -8646,7 +8839,7 @@ function App() {
               onClick={(event) => event.stopPropagation()}
             >
               <div className="track-dialog-header">
-                <span className="track-dialog-eyebrow">Teclas de Atalhos e Controladoras MIDI</span>
+                <span className="track-dialog-eyebrow">Teclado, Mouse e MIDI</span>
                 <h2 id="shortcut-conflict-dialog-title" className="track-dialog-title">
                   Conflito de atalho
                 </h2>

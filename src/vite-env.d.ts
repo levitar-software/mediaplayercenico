@@ -168,11 +168,14 @@ interface PlayerDesktopApi {
   restoreAudioFiles: (files: RestorableAudioFile[]) => Promise<DesktopAudioFile[]>
   refreshAudioFiles: (files: RestorableAudioFile[]) => Promise<RefreshedAudioFile[]>
   readAudioFile: (filePath: string) => Promise<ArrayBuffer>
+  notifyStartupProgress: (progress: number, message: string) => void
   notifyStartupReady: () => void
   toggleFullscreen: () => Promise<boolean>
+  setAlwaysOnTop: (shouldStayOnTop: boolean) => Promise<boolean>
   getInterfaceZoom: () => Promise<number>
   setInterfaceZoom: (zoomPercent: number) => Promise<number>
   resetInterfaceZoom: () => Promise<number>
+  openExternalLink: (url: string) => Promise<boolean>
   readPlayerState: () => Promise<unknown>
   writePlayerState: (state: unknown) => Promise<boolean>
   getPlayerStatePath: () => Promise<string>
@@ -192,6 +195,7 @@ interface PlayerDesktopApi {
   getSystemVolume: () => Promise<number>
   setSystemVolume: (volume: number) => Promise<number>
   enableMicrophoneMode: () => Promise<number>
+  listCaptureEndpoints: () => Promise<Array<{ id: string; label: string; state: 'active' | 'disabled' | 'unplugged' | 'notPresent' }>>
   lumikitRequest: (request: { url: string; method: 'GET' | 'POST'; timeoutMs: number }) => Promise<LumikitRequestResult>
   getLocalAccessInfo: () => Promise<LocalAccessInfoResult>
   getNativeMidiState: () => Promise<{

@@ -18,8 +18,8 @@
   align-items: center;
   gap: 4px;
   margin-bottom: 10px;
-  opacity: 0.46;
-  filter: saturate(0.72) brightness(0.8);
+  opacity: 1;
+  filter: saturate(1) brightness(1);
   transition:
     opacity 180ms ease,
     filter 180ms ease;
@@ -51,6 +51,10 @@
   color: #f7f3eb;
 }
 
+.master-volume-value.is-hidden {
+  visibility: hidden;
+}
+
 .master-volume-slider-shell {
   position: relative;
   width: 34px;
@@ -65,7 +69,7 @@
   width: 122px;
   height: 20px;
   margin: 0;
-  accent-color: #ff9e54;
+  accent-color: #57d673;
   transform: translate(-50%, -50%) rotate(-90deg);
 }
 
@@ -78,18 +82,16 @@
   margin-bottom: 0;
   padding: 0;
   border: 0;
-  color: rgba(244, 240, 232, 0.44);
+  color: #f4f0e8;
   background: transparent;
-  opacity: 0.5;
+  opacity: 1;
   transition:
     transform 140ms ease,
-    filter 140ms ease,
-    opacity 140ms ease;
+    filter 140ms ease;
 }
 
 .microphone-mode-button:hover {
   transform: translateY(-1px);
-  opacity: 0.72;
   filter: drop-shadow(0 8px 18px rgba(255, 255, 255, 0.1));
 }
 
@@ -103,6 +105,14 @@
   color: currentColor;
   width: 46px;
   text-align: center;
+}
+
+.microphone-mode-target-volume {
+  margin-top: -3px;
+  color: currentColor;
+  font-size: 0.56rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .microphone-mode-icon {
@@ -120,21 +130,23 @@
   align-items: center;
   gap: 3px;
   margin-top: 14px;
-  opacity: 0.46;
-  filter: saturate(0.72) brightness(0.8);
+  opacity: 1;
+  filter: saturate(1) brightness(1);
   transition:
+    transform 140ms ease,
     opacity 180ms ease,
     filter 180ms ease;
 }
 
 .crossfader-stack:hover,
 .crossfader-stack:focus-within {
+  transform: translateY(-1px);
   opacity: 1;
   filter: saturate(1) brightness(1);
 }
 
 .crossfader-title {
-  color: rgba(244, 240, 232, 0.7);
+  color: #f4f0e8;
   width: 100%;
   text-align: center;
 }
@@ -158,7 +170,6 @@
 }
 
 .crossfader-action:hover {
-  transform: translateY(-1px);
   filter: drop-shadow(0 8px 18px rgba(255, 255, 255, 0.1));
 }
 
@@ -218,7 +229,7 @@
 .crossfader-dialog-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 3500;
   display: grid;
   place-items: center;
   padding: 16px;
@@ -297,6 +308,33 @@
   border-color: rgba(232, 114, 55, 0.72);
   background: rgba(255, 255, 255, 0.06);
   box-shadow: 0 0 0 4px rgba(232, 114, 55, 0.14);
+}
+
+.crossfader-dialog-stepper {
+  display: inline-grid;
+  grid-template-columns: 34px auto 34px;
+  align-items: center;
+  gap: 6px;
+}
+
+.crossfader-dialog-stepper-button {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  color: #f7f3eb;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 1.08rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.crossfader-dialog-stepper-button:hover {
+  border-color: rgba(232, 114, 55, 0.56);
+  background: rgba(232, 114, 55, 0.13);
 }
 
 .crossfader-dialog-feedback {

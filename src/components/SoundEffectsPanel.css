@@ -70,6 +70,7 @@
 .effect-pad {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 20px;
+  grid-template-rows: minmax(0, 1fr) 20px;
   gap: 6px;
   align-items: stretch;
   min-height: 130px;
@@ -99,6 +100,7 @@
 }
 
 .effect-pad.is-empty {
+  opacity: 0.78;
   color: rgba(244, 240, 232, 0.46);
   border-color: rgba(255, 255, 255, 0.04);
   background:
@@ -180,10 +182,10 @@
 
 .effect-pad-main {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: 33px 14px 1fr;
   gap: 6px;
   min-width: 0;
-  min-height: 100%;
+  min-height: 0;
   padding: 0;
   border: 0;
   color: inherit;
@@ -199,11 +201,12 @@
 
 .effect-pad-name {
   display: -webkit-box;
-  min-height: 38px;
+  min-height: 33px;
   overflow: hidden;
-  font-size: 0.75rem;
+  font-size: 0.68rem;
   font-weight: 800;
   line-height: 1.1;
+  text-align: left;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
@@ -228,7 +231,7 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  align-self: end;
+  align-self: center;
 }
 
 .effect-mini-graph {
@@ -236,8 +239,7 @@
   align-items: flex-end;
   justify-content: center;
   gap: 3px;
-  height: 24px;
-  margin-top: 2px;
+  height: 14px;
   opacity: 0;
   transition: opacity 180ms ease;
 }
@@ -249,34 +251,9 @@
 .effect-mini-graph-bar {
   width: 4px;
   border-radius: 2px;
-  background: rgba(244, 240, 232, 0.72);
+  background: linear-gradient(180deg, #ffe168 0%, #ff784d 100%);
+  box-shadow: 0 0 5px rgba(255, 120, 77, 0.42);
   transform-origin: bottom;
-  transition: background-color 180ms ease, box-shadow 180ms ease;
-}
-
-.effect-mini-graph-bar:nth-child(1) {
-  height: 7px;
-}
-
-.effect-mini-graph-bar:nth-child(2) {
-  height: 13px;
-}
-
-.effect-mini-graph-bar:nth-child(3) {
-  height: 19px;
-}
-
-.effect-mini-graph-bar:nth-child(4) {
-  height: 11px;
-}
-
-.effect-mini-graph-bar:nth-child(5) {
-  height: 15px;
-}
-
-.effect-pad.is-active .effect-mini-graph-bar {
-  background: #57d673;
-  box-shadow: 0 0 6px rgba(87, 214, 115, 0.45);
 }
 
 .effect-mini-graph.is-playing .effect-mini-graph-bar {
@@ -284,20 +261,79 @@
 }
 
 @keyframes effect-mini-graph-bounce {
-  0% {
-    transform: scaleY(0.35);
+  from {
+    transform: scaleY(0.4);
   }
-  100% {
+  to {
     transform: scaleY(1);
   }
+}
+
+.effect-progress-wrapper {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 20px;
+}
+
+.effect-progress-time {
+  position: absolute;
+  top: 0;
+  color: rgba(244, 240, 232, 0.68);
+  font-size: 0.48rem;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.effect-progress-time.is-current {
+  left: 0;
+}
+
+.effect-progress-time.is-duration {
+  right: 0;
+}
+
+.effect-progress-input {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 11px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.effect-progress-input::-webkit-slider-runnable-track {
+  height: 7px;
+  border-radius: 999px;
+  background: #ff9e54;
+}
+
+.effect-progress-input::-webkit-slider-thumb {
+  width: 11px;
+  height: 11px;
+  margin-top: -2px;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: #ff9e54;
+  box-shadow: 0 0 5px rgba(255, 158, 84, 0.5);
+}
+
+.effect-progress-input:disabled {
+  cursor: not-allowed;
+  opacity: 0.32;
 }
 
 .effect-transport-button,
 .effect-repeat-button {
   display: inline-grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 2px solid rgba(244, 240, 232, 0.88);
   border-radius: 999px;
@@ -388,23 +424,51 @@
 }
 
 .effect-card-volume {
+  position: relative;
   display: flex;
   justify-content: center;
   align-items: center;
   width: 100%;
   height: 100%;
   overflow: hidden;
+  transform: translateX(3px);
 }
 
 .effect-card-volume input {
-  width: 14px;
-  min-width: 14px;
-  height: 96px;
-  max-height: 96px;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 80px;
+  min-width: 80px;
+  height: 7px;
+  max-height: 7px;
   margin: 0;
-  writing-mode: vertical-lr;
-  direction: rtl;
-  accent-color: #9c7758;
+  appearance: none;
+  -webkit-appearance: none;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  background: transparent;
+}
+
+.effect-card-volume input::-webkit-slider-runnable-track {
+  height: 7px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    #57d673 0 var(--effect-card-volume-progress),
+    rgba(244, 240, 232, 0.24) var(--effect-card-volume-progress) 100%
+  );
+}
+
+.effect-card-volume input::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 11px;
+  height: 11px;
+  margin: -2px 0 0;
+  border: 0;
+  border-radius: 999px;
+  background: #57d673;
+  box-shadow: 0 0 4px rgba(87, 214, 115, 0.55);
 }
 
 .effect-volume-row {

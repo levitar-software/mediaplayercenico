@@ -24,8 +24,9 @@ import {
   type FaderWheelSensitivity,
 } from '../utils/faderWheel'
 import { formatTime } from '../utils/format'
-import { getOutputVolume } from '../utils/outputVolume'
+import { getFaderOutputVolume } from '../utils/outputVolume'
 import type { TrackPlayerHandle } from './TrackPlayer'
+import { NumberStepper } from './NumberStepper'
 import './TrackPlayer.css'
 import musicaAnteriorIcon from '../../assets/musicaAnterior.png'
 import musicaProximaIcon from '../../assets/musicaProxima.png'
@@ -481,7 +482,7 @@ export const VideoTrackPlayer = forwardRef<TrackPlayerHandle, VideoTrackPlayerPr
       return
     }
 
-    video.volume = getOutputVolume(nextVolume, outputGain)
+    video.volume = getFaderOutputVolume(nextVolume, outputGain)
   }, [outputGain, track.volume])
 
   useEffect(() => {
@@ -1302,7 +1303,7 @@ export const VideoTrackPlayer = forwardRef<TrackPlayerHandle, VideoTrackPlayerPr
           return
         }
 
-        video.volume = getOutputVolume(nextVolume, outputGain)
+        video.volume = getFaderOutputVolume(nextVolume, outputGain)
       },
       toggleFadeNow() {
         handleFadeToggle()
@@ -1515,6 +1516,11 @@ export const VideoTrackPlayer = forwardRef<TrackPlayerHandle, VideoTrackPlayerPr
     setIsFadeDialogOpen(true)
   }
 
+  function handleQuickFade(durationSeconds: number) {
+    setFadeMenuPosition(null)
+    handleFadeToggle(durationSeconds)
+  }
+
   function closeFadeDialog() {
     setIsFadeDialogOpen(false)
     setFadeValidationMessage('')
@@ -1612,7 +1618,7 @@ export const VideoTrackPlayer = forwardRef<TrackPlayerHandle, VideoTrackPlayerPr
 
       currentVolumeRef.current = nextVolume
       if (video) {
-        video.volume = getOutputVolume(nextVolume, outputGain)
+        video.volume = getFaderOutputVolume(nextVolume, outputGain)
       }
       onTrackChange(track.trackId, { volume: nextVolume })
 
@@ -1624,7 +1630,7 @@ export const VideoTrackPlayer = forwardRef<TrackPlayerHandle, VideoTrackPlayerPr
       fadeFrameRef.current = null
       currentVolumeRef.current = targetVolume
       if (video) {
-        video.volume = getOutputVolume(targetVolume, outputGain)
+        video.volume = getFaderOutputVolume(targetVolume, outputGain)
       }
       onTrackChange(track.trackId, { volume: targetVolume })
       setFadeTargetVolume(null)
@@ -2400,7 +2406,7 @@ export const VideoTrackPlayer = forwardRef<TrackPlayerHandle, VideoTrackPlayerPr
                   <img className="icon-projector" src={projetorIcon} alt="" aria-hidden="true" />
                 </button>
                 <button
-                  className={`icon-button icon-button-label icon-blackout-button ${isManualProjectionBlackout ? 'is-active' : ''}`}
+                  className={`icon-button icon-button-label icon-blackout-button ${isProjectionActive || isManualProjectionBlackout ? 'is-active' : ''}`}
                   type="button"
                   onClick={handleToggleManualProjectionBlackout}
                   disabled={!track.loadedItem}
@@ -2543,7 +2549,8 @@ export const VideoTrackPlayer = forwardRef<TrackPlayerHandle, VideoTrackPlayerPr
                       title={`${fadeLabel} (${fadeSeconds}s). Clique com o botão direito para alterar o tempo.`}
                       aria-label={`${fadeLabel} do volume em ${fadeSeconds} segundos. Clique com o botão direito para alterar o tempo.`}
                     >
-                      {fadeLabel} ({fadeSeconds}s)
+                      <span className="fade-button-label">{fadeLabel}</span>
+                      <span className="fade-button-duration">({fadeSeconds}s)</span>
                     </button>
                   </div>
                   <div className="volume-main">
@@ -2569,12 +2576,21 @@ export const VideoTrackPlayer = forwardRef<TrackPlayerHandle, VideoTrackPlayerPr
           ? createPortal(
               <div
                 ref={fadeMenuRef}
-                className="track-context-menu"
+                className="track-context-menu fade-context-menu"
                 style={{ left: fadeMenuPosition.x, top: fadeMenuPosition.y }}
                 role="menu"
               >
+                <button className="track-context-item" type="button" onClick={() => handleQuickFade(fadeSeconds)} role="menuitem">
+                  Fade Padrão
+                </button>
+                <button className="track-context-item" type="button" onClick={() => handleQuickFade(3)} role="menuitem">
+                  Fade Rápido
+                </button>
+                <button className="track-context-item" type="button" onClick={() => handleQuickFade(10)} role="menuitem">
+                  Fade Longo
+                </button>
                 <button className="track-context-item" type="button" onClick={handleOpenFadeDialog} role="menuitem">
-                  Alterar Tempo
+                  Personalizar Tempo Padrão
                 </button>
               </div>,
               document.body,
@@ -2727,16 +2743,15 @@ export const VideoTrackPlayer = forwardRef<TrackPlayerHandle, VideoTrackPlayerPr
 
                 <label className="track-dialog-field track-dialog-field-compact">
                   <span className="track-dialog-label">Tempo em segundos</span>
-                  <input
-                    ref={fadeDialogInputRef}
-                    className="track-dialog-input"
-                    type="number"
+                  <NumberStepper
+                    inputRef={fadeDialogInputRef}
+                    inputClassName="track-dialog-input"
+                    value={draftFadeSeconds}
                     min={MIN_FADE_SECONDS}
                     max={MAX_FADE_SECONDS}
-                    step={1}
-                    value={draftFadeSeconds}
-                    onChange={(event) => {
-                      setDraftFadeSeconds(event.target.value)
+                    ariaLabel="Tempo dos fades"
+                    onChange={(value) => {
+                      setDraftFadeSeconds(value)
                       if (fadeValidationMessage) {
                         setFadeValidationMessage('')
                       }
@@ -2777,16 +2792,15 @@ export const VideoTrackPlayer = forwardRef<TrackPlayerHandle, VideoTrackPlayerPr
 
                 <label className="track-dialog-field track-dialog-field-compact">
                   <span className="track-dialog-label">Tempo em segundos</span>
-                  <input
-                    ref={imageDurationDialogInputRef}
-                    className="track-dialog-input"
-                    type="number"
+                  <NumberStepper
+                    inputRef={imageDurationDialogInputRef}
+                    inputClassName="track-dialog-input"
+                    value={draftImageDuration}
                     min={MIN_IMAGE_DISPLAY_SECONDS}
                     max={MAX_IMAGE_DISPLAY_SECONDS}
-                    step={1}
-                    value={draftImageDuration}
-                    onChange={(event) => {
-                      setDraftImageDuration(event.target.value)
+                    ariaLabel="Tempo de transição"
+                    onChange={(value) => {
+                      setDraftImageDuration(value)
                       if (imageDurationValidationMessage) {
                         setImageDurationValidationMessage('')
                       }

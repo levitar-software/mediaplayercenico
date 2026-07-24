@@ -53,6 +53,19 @@
         object-fit: contain;
       }
 
+      .splash-title {
+        position: fixed;
+        top: 16px;
+        right: 58px;
+        left: 58px;
+        margin: 0;
+        color: rgba(14, 42, 114, 0.82);
+        font-size: 0.82rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-align: center;
+      }
+
       .close-button {
         position: fixed;
         top: 10px;
@@ -62,7 +75,7 @@
         border: 0;
         border-radius: 999px;
         background: rgba(14, 42, 114, 0.08);
-        color: #0e2a72;
+        color: var(--ink);
         font: inherit;
         font-size: 1rem;
         font-weight: 700;
@@ -107,7 +120,7 @@
         text-align: center;
         font-size: 0.95rem;
         font-weight: 500;
-        box-shadow: 0 8px 24px rgba(14, 42, 114, 0.04);
+        box-shadow: 0 8px 24px rgba(138, 46, 8, 0.06);
       }
 
       .auth-input {
@@ -122,12 +135,12 @@
         font-size: 0.95rem;
         text-align: center;
         outline: none;
-        box-shadow: 0 8px 24px rgba(14, 42, 114, 0.04);
+        box-shadow: 0 8px 24px rgba(138, 46, 8, 0.06);
       }
 
       .auth-input:focus {
-        border-color: rgba(29, 102, 242, 0.34);
-        box-shadow: 0 0 0 4px rgba(29, 102, 242, 0.12);
+        border-color: rgba(242, 120, 34, 0.52);
+        box-shadow: 0 0 0 4px rgba(242, 120, 34, 0.16);
       }
 
       .auth-submit {
@@ -201,6 +214,135 @@
         font-weight: 700;
       }
 
+      .cache-recovery-button {
+        height: 20px;
+        padding: 0 8px;
+        border: 1px solid rgba(138, 46, 8, 0.18);
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.5);
+        color: var(--muted);
+        font: inherit;
+        font-size: 0.58rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+      }
+
+      .cache-recovery-button:hover {
+        transform: translateY(-1px);
+        border-color: rgba(29, 102, 242, 0.3);
+        background: rgba(255, 255, 255, 0.94);
+        color: var(--ink);
+      }
+
+      .cache-recovery-button:disabled {
+        cursor: wait;
+        opacity: 0.62;
+      }
+
+      .developer-credit {
+        position: fixed;
+        right: 12px;
+        bottom: 6px;
+        left: 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        color: rgba(91, 103, 136, 0.72);
+        text-align: center;
+        font-size: 0.62rem;
+        font-weight: 500;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+      }
+
+      .developer-credit a {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        color: inherit;
+        text-decoration: none;
+        transition: color 140ms ease;
+      }
+
+      .developer-credit a:hover,
+      .developer-credit a:focus-visible {
+        color: #168b4d;
+        outline: none;
+      }
+
+      .developer-credit svg {
+        width: 10px;
+        height: 10px;
+        flex: 0 0 auto;
+        fill: currentColor;
+      }
+
+      .confirmation-backdrop {
+        position: fixed;
+        z-index: 10;
+        inset: 0;
+        display: none;
+        place-items: center;
+        padding: 24px;
+        background: rgba(72, 24, 5, 0.32);
+        backdrop-filter: blur(3px);
+      }
+
+      .confirmation-backdrop.is-visible {
+        display: grid;
+      }
+
+      .confirmation-dialog {
+        width: min(360px, calc(100vw - 48px));
+        padding: 20px;
+        border: 1px solid rgba(138, 46, 8, 0.16);
+        border-radius: 16px;
+        background: #ffffff;
+        box-shadow: 0 24px 64px rgba(95, 30, 5, 0.22);
+      }
+
+      .confirmation-dialog h2 {
+        margin: 0 0 8px;
+        color: var(--ink);
+        font-size: 1.08rem;
+      }
+
+      .confirmation-dialog p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.82rem;
+        line-height: 1.45;
+      }
+
+      .confirmation-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 18px;
+      }
+
+      .confirmation-actions button {
+        min-width: 92px;
+        height: 36px;
+        padding: 0 14px;
+        border: 1px solid rgba(138, 46, 8, 0.18);
+        border-radius: 10px;
+        background: #ffffff;
+        color: var(--ink);
+        font: inherit;
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .confirmation-actions .is-primary {
+        border-color: transparent;
+        background: linear-gradient(90deg, #0e2a72, #1d66f2);
+        color: #ffffff;
+      }
+
       @keyframes shimmer {
         to {
           transform: translateX(100%);
@@ -212,6 +354,7 @@
     <main class="shell">
       <button id="closeButton" class="close-button" type="button" aria-label="Fechar">×</button>
       <img class="logo" src="../assets/logo-levitar-software.png" alt="Levitar Softwares" />
+      <h1 class="splash-title">Media Player Show v1.4 Beta</h1>
 
       <section class="loading-panel" aria-label="Carregamento do aplicativo">
         <div id="status" class="status-field">Iniciando a interface...</div>
@@ -221,6 +364,7 @@
         </div>
         <div class="progress-meta">
           <span>Media Player Show</span>
+          <span id="elapsed-time">0,0s</span>
           <span id="progress-value">12%</span>
         </div>
       </section>
@@ -236,10 +380,48 @@
         <button class="auth-submit" type="submit">Entrar</button>
         <p id="authError" class="auth-error"></p>
       </form>
+
+      <footer class="developer-credit">
+        <button id="clearCacheButton" class="cache-recovery-button" type="button">Limpar Cachê</button>
+        <span>
+          Desenvolvido por Guto Oliveira |
+          <a
+            id="whatsappLink"
+            href="https://wa.me/5519993656687"
+            aria-label="Abrir conversa no WhatsApp com Guto Oliveira"
+            title="Abrir no WhatsApp"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12.04 2a9.84 9.84 0 0 0-8.43 14.91L2 22l5.25-1.55A9.95 9.95 0 1 0 12.04 2Zm0 17.99a8.13 8.13 0 0 1-4.14-1.13l-.3-.18-3.12.92.95-3.04-.2-.31a8.15 8.15 0 1 1 6.81 3.74Zm4.47-6.1c-.25-.12-1.45-.71-1.68-.8-.22-.08-.38-.12-.55.13-.16.24-.63.79-.77.95-.14.17-.29.19-.53.07-.25-.12-1.04-.38-1.98-1.22a7.45 7.45 0 0 1-1.37-1.7c-.14-.25-.01-.38.11-.5.11-.11.24-.29.36-.43.13-.14.17-.24.25-.41.08-.16.04-.31-.02-.43-.06-.13-.55-1.33-.75-1.82-.2-.47-.4-.41-.55-.42h-.47a.9.9 0 0 0-.65.31c-.22.25-.85.83-.85 2.02 0 1.18.87 2.33.99 2.49.12.16 1.7 2.59 4.12 3.63.58.25 1.03.4 1.38.51.58.18 1.1.16 1.52.1.46-.07 1.45-.6 1.66-1.17.2-.58.2-1.08.14-1.18-.06-.1-.22-.16-.47-.28Z" />
+            </svg>
+            <span>19993656687</span>
+          </a>
+          | guto.teatro@gmail.com
+        </span>
+      </footer>
     </main>
 
+    <div id="cacheConfirmation" class="confirmation-backdrop" role="presentation">
+      <section
+        class="confirmation-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cacheConfirmationTitle"
+        aria-describedby="cacheConfirmationDescription"
+      >
+        <h2 id="cacheConfirmationTitle">Limpar Cachê?</h2>
+        <p id="cacheConfirmationDescription">
+          O estado salvo da sessão e o cache do programa serão apagados. Seus arquivos de mídia originais não serão removidos. O programa será reiniciado.
+        </p>
+        <div class="confirmation-actions">
+          <button id="cancelClearCacheButton" type="button">Cancelar</button>
+          <button id="confirmClearCacheButton" class="is-primary" type="button">Limpar Cachê</button>
+        </div>
+      </section>
+    </div>
+
     <script>
-      const { ipcRenderer } = require('electron')
+      const { ipcRenderer, shell } = require('electron')
       const loadingPanel = document.querySelector('.loading-panel')
       const authPanel = document.getElementById('authPanel')
       const passwordInput = document.getElementById('passwordInput')
@@ -247,11 +429,68 @@
       const progressFill = document.getElementById('progress-fill')
       const progressLabel = document.getElementById('progress-label')
       const progressValue = document.getElementById('progress-value')
+      const elapsedTime = document.getElementById('elapsed-time')
       const statusLabel = document.getElementById('status')
       const closeButton = document.getElementById('closeButton')
+      const clearCacheButton = document.getElementById('clearCacheButton')
+      const cacheConfirmation = document.getElementById('cacheConfirmation')
+      const cancelClearCacheButton = document.getElementById('cancelClearCacheButton')
+      const confirmClearCacheButton = document.getElementById('confirmClearCacheButton')
+      const whatsappLink = document.getElementById('whatsappLink')
+      let loadingStartedAt = performance.now()
+
+      window.setInterval(() => {
+        const elapsedSeconds = (performance.now() - loadingStartedAt) / 1000
+        elapsedTime.textContent = `${elapsedSeconds.toFixed(1).replace('.', ',')}s`
+      }, 100)
 
       closeButton.addEventListener('click', () => {
         window.close()
+      })
+
+      whatsappLink.addEventListener('click', (event) => {
+        event.preventDefault()
+        void shell.openExternal(whatsappLink.href)
+      })
+
+      const closeCacheConfirmation = () => {
+        cacheConfirmation.classList.remove('is-visible')
+        clearCacheButton.focus()
+      }
+
+      clearCacheButton.addEventListener('click', () => {
+        cacheConfirmation.classList.add('is-visible')
+        confirmClearCacheButton.focus()
+      })
+
+      cancelClearCacheButton.addEventListener('click', closeCacheConfirmation)
+
+      cacheConfirmation.addEventListener('click', (event) => {
+        if (event.target === cacheConfirmation) {
+          closeCacheConfirmation()
+        }
+      })
+
+      window.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && cacheConfirmation.classList.contains('is-visible')) {
+          closeCacheConfirmation()
+        }
+      })
+
+      confirmClearCacheButton.addEventListener('click', () => {
+        cacheConfirmation.classList.remove('is-visible')
+        clearCacheButton.disabled = true
+        clearCacheButton.textContent = 'Limpando...'
+        authPanel.classList.remove('is-visible')
+        loadingPanel.style.display = 'grid'
+        window.setSplashProgress(5, 'Limpando o estado salvo e o cache do programa...')
+        ipcRenderer.send('splash:clear-cache-request')
+      })
+
+      ipcRenderer.on('splash:clear-cache-error', (_event, message) => {
+        clearCacheButton.disabled = false
+        clearCacheButton.textContent = 'Limpar Cachê'
+        window.setSplashProgress(0, typeof message === 'string' ? message : 'Não foi possível limpar o cache.')
       })
 
       authPanel.addEventListener('submit', (event) => {
@@ -283,6 +522,7 @@
       }
 
       window.showLoadingPanel = () => {
+        loadingStartedAt = performance.now()
         authPanel.classList.remove('is-visible')
         authError.textContent = ''
         loadingPanel.style.display = 'grid'

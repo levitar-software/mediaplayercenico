@@ -23,11 +23,14 @@ export function ensureBrowserPlayerDesktop() {
     restoreAudioFiles: async () => [],
     refreshAudioFiles: async () => [],
     readAudioFile: async () => new ArrayBuffer(0),
+    notifyStartupProgress: () => {},
     notifyStartupReady: () => {},
     toggleFullscreen: async () => false,
+    setAlwaysOnTop: async () => false,
     getInterfaceZoom: async () => 100,
     setInterfaceZoom: async (zoomPercent) => zoomPercent,
     resetInterfaceZoom: async () => 100,
+    openExternalLink: async () => false,
     readPlayerState: async () => null,
     writePlayerState: async () => true,
     getPlayerStatePath: async () => '',
@@ -56,6 +59,7 @@ export function ensureBrowserPlayerDesktop() {
     getSystemVolume: async () => 100,
     setSystemVolume: async (volume) => volume,
     enableMicrophoneMode: async () => 5,
+    listCaptureEndpoints: async () => [],
     lumikitRequest: async () => unsupportedResult('Integracao Lumikit indisponivel no preview web.'),
     getLocalAccessInfo: async () => {
       if (typeof window === 'undefined') {

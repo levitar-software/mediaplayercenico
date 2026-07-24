@@ -24,8 +24,9 @@ import {
   type FaderWheelSensitivity,
 } from '../utils/faderWheel'
 import { formatTime } from '../utils/format'
-import { getOutputVolume } from '../utils/outputVolume'
+import { getFaderOutputVolume } from '../utils/outputVolume'
 import { Waveform } from './Waveform'
+import { NumberStepper } from './NumberStepper'
 import './TrackPlayer.css'
 import musicaAnteriorIcon from '../../assets/musicaAnterior.png'
 import musicaProximaIcon from '../../assets/musicaProxima.png'
@@ -358,7 +359,7 @@ export const TrackPlayer = forwardRef<TrackPlayerHandle, TrackPlayerProps>(funct
       return
     }
 
-    audio.volume = getOutputVolume(nextVolume, outputGain)
+    audio.volume = getFaderOutputVolume(nextVolume, outputGain)
   }, [outputGain, track.volume])
 
   useEffect(() => {
@@ -772,7 +773,7 @@ export const TrackPlayer = forwardRef<TrackPlayerHandle, TrackPlayerProps>(funct
           return
         }
 
-        audio.volume = getOutputVolume(nextVolume, outputGain)
+        audio.volume = getFaderOutputVolume(nextVolume, outputGain)
       },
       toggleFadeNow() {
         handleFadeToggle()
@@ -975,6 +976,11 @@ export const TrackPlayer = forwardRef<TrackPlayerHandle, TrackPlayerProps>(funct
     setIsFadeDialogOpen(true)
   }
 
+  function handleQuickFade(durationSeconds: number) {
+    setFadeMenuPosition(null)
+    handleFadeToggle(durationSeconds)
+  }
+
   function closeFadeDialog() {
     setIsFadeDialogOpen(false)
     setFadeValidationMessage('')
@@ -1034,7 +1040,7 @@ export const TrackPlayer = forwardRef<TrackPlayerHandle, TrackPlayerProps>(funct
 
       currentVolumeRef.current = nextVolume
       if (audio) {
-        audio.volume = getOutputVolume(nextVolume, outputGain)
+        audio.volume = getFaderOutputVolume(nextVolume, outputGain)
       }
       onTrackChange(track.trackId, { volume: nextVolume })
 
@@ -1046,7 +1052,7 @@ export const TrackPlayer = forwardRef<TrackPlayerHandle, TrackPlayerProps>(funct
       fadeFrameRef.current = null
       currentVolumeRef.current = targetVolume
       if (audio) {
-        audio.volume = getOutputVolume(targetVolume, outputGain)
+        audio.volume = getFaderOutputVolume(targetVolume, outputGain)
       }
       onTrackChange(track.trackId, { volume: targetVolume })
       setFadeTargetVolume(null)
@@ -1350,9 +1356,10 @@ export const TrackPlayer = forwardRef<TrackPlayerHandle, TrackPlayerProps>(funct
               onContextMenu={handleFadeContextMenu}
               disabled={!track.loadedItem}
               title={`${fadeLabel} (${fadeSeconds}s). Clique com o botão direito para alterar o tempo.`}
-              aria-label={`${fadeLabel} do volume em ${fadeSeconds} segundos. Clique com o botão direito para alterar o tempo.`}
-            >
-              {fadeLabel} ({fadeSeconds}s)
+            aria-label={`${fadeLabel} do volume em ${fadeSeconds} segundos. Clique com o botão direito para alterar o tempo.`}
+          >
+              <span className="fade-button-label">{fadeLabel}</span>
+              <span className="fade-button-duration">({fadeSeconds}s)</span>
             </button>
           </div>
           <div className="volume-main">
@@ -1374,12 +1381,21 @@ export const TrackPlayer = forwardRef<TrackPlayerHandle, TrackPlayerProps>(funct
           ? createPortal(
               <div
                 ref={fadeMenuRef}
-                className="track-context-menu"
+                className="track-context-menu fade-context-menu"
                 style={{ left: fadeMenuPosition.x, top: fadeMenuPosition.y }}
                 role="menu"
               >
+                <button className="track-context-item" type="button" onClick={() => handleQuickFade(fadeSeconds)} role="menuitem">
+                  Fade Padrão
+                </button>
+                <button className="track-context-item" type="button" onClick={() => handleQuickFade(3)} role="menuitem">
+                  Fade Rápido
+                </button>
+                <button className="track-context-item" type="button" onClick={() => handleQuickFade(10)} role="menuitem">
+                  Fade Longo
+                </button>
                 <button className="track-context-item" type="button" onClick={handleOpenFadeDialog} role="menuitem">
-                  Alterar Tempo
+                  Personalizar Tempo Padrão
                 </button>
               </div>,
               document.body,
@@ -1477,25 +1493,24 @@ export const TrackPlayer = forwardRef<TrackPlayerHandle, TrackPlayerProps>(funct
               >
                 <h2 className="track-dialog-title">Tempo dos Fades In/Out</h2>
 
-                <label className="track-dialog-field track-dialog-field-compact">
+                <div className="track-dialog-field track-dialog-field-compact">
                   <span className="track-dialog-label">Tempo em segundos</span>
-                  <input
-                    ref={fadeDialogInputRef}
-                    className="track-dialog-input"
-                    type="number"
+                  <NumberStepper
+                    inputRef={fadeDialogInputRef}
+                    inputClassName="track-dialog-input"
+                    value={draftFadeSeconds}
                     min={MIN_FADE_SECONDS}
                     max={MAX_FADE_SECONDS}
-                    step={1}
-                    value={draftFadeSeconds}
-                    onChange={(event) => {
-                      setDraftFadeSeconds(event.target.value)
+                    ariaLabel="Tempo dos fades"
+                    onChange={(value) => {
+                      setDraftFadeSeconds(value)
                       if (fadeValidationMessage) {
                         setFadeValidationMessage('')
                       }
                     }}
                     onKeyDown={handleFadeDialogKeyDown}
                   />
-                </label>
+                </div>
 
                 <div className="track-dialog-feedback" aria-live="polite">
                   {fadeValidationMessage || `Valor atual: ${fadeSeconds}s`}

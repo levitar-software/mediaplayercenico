@@ -26,6 +26,7 @@ import atualizarPlaylistIcon from '../../assets/atualizar-playlist.png'
 import folderIcon from '../../assets/pasta.png'
 import imageIcon from '../../assets/imagemIcone.png'
 import multimediaIcon from '../../assets/multimidias.png'
+import noteIcon from '../../assets/notaMusical.png'
 import videoIcon from '../../assets/videoIcone.png'
 
 interface PlaylistProps {
@@ -46,11 +47,25 @@ interface PlaylistProps {
   onClosePlaylist: (playlistId: string) => void
   onMovePlaylist: (fromPlaylistId: string, toPlaylistId: string, placement: 'before' | 'after') => void
   onAssignToTrack: (trackId: TrackId, itemId: string, shouldPlay?: boolean, playlistId?: string) => void
+  soundEffectCards: Array<{ id: string; filePath: string | null }>
+  onAssignPlaylistItemToSoundEffect: (
+    buttonId: string,
+    itemId: string,
+    previousButtonId: string | null,
+    moveCurrentToButtonId?: string | null,
+  ) => void
+  onRemoveSoundEffectAudio: (buttonId: string) => void
   onSendToVideoPlayer: (itemId: string, playlistId?: string) => void
   onSendToImagePlayer: (itemId: string, playlistId?: string) => void
   onExecuteOnTrack: (trackId: TrackId, itemId: string, nextVolume?: number, stopOppositeTrack?: boolean, playlistId?: string) => void
   onPreviewPrivateAudio: (itemId: string, playlistId?: string) => Promise<void>
   trackStates: Record<TrackId, Pick<TrackState, 'isPlaying' | 'volume'>>
+  assignedTrackItemIds: {
+    A: string | null
+    B: string | null
+    video: string | null
+    image: string | null
+  }
   trackVolumes: Record<TrackId, number>
   onDropDesktopFiles: (files: FileList | File[]) => Promise<void>
   onDropFolderAsPlaylist: (playlistName: string, files: File[]) => Promise<void>
@@ -64,6 +79,7 @@ interface PlaylistProps {
   onClearCache: () => Promise<void>
   onToggleFullscreen: () => Promise<boolean>
   onOpenSettings: () => void
+  onOpenHelp: () => void
   onLockSystem: () => void
   canSaveCurrentPlaylist: boolean
   onSaveCurrentPlaylist: () => Promise<ExportPlaylistResult>
@@ -96,7 +112,7 @@ const PLAYLIST_ROW_HORIZONTAL_PADDING = 12
 const PLAYLIST_ROW_HORIZONTAL_BORDER = 2
 const PLAYLIST_TITLE_COLUMN_MIN_WIDTH = 220
 const PLAYLIST_NOTES_COLUMN_MIN_WIDTH = 220
-const PLAYLIST_TITLE_COLUMN_DEFAULT_SHARE = 1 / 2.6
+const PLAYLIST_TITLE_COLUMN_DEFAULT_SHARE = 1 / 2.8
 const VIDEO_EXTENSIONS = new Set(['MP4', 'M4V', 'MOV', 'WEBM', 'AVI', 'MKV', 'MPEG'])
 const IMAGE_EXTENSIONS = new Set(['JPG', 'JPEG', 'PNG', 'GIF', 'WEBP', 'BMP', 'SVG'])
 const PLAYLIST_TAB_COLOR_OPTIONS = [
@@ -548,11 +564,15 @@ export function Playlist({
   onClosePlaylist,
   onMovePlaylist,
   onAssignToTrack,
+  soundEffectCards,
+  onAssignPlaylistItemToSoundEffect,
+  onRemoveSoundEffectAudio,
   onSendToVideoPlayer,
   onSendToImagePlayer,
   onExecuteOnTrack,
   onPreviewPrivateAudio,
   trackStates,
+  assignedTrackItemIds,
   trackVolumes,
   onDropDesktopFiles,
   onDropFolderAsPlaylist,
@@ -566,6 +586,7 @@ export function Playlist({
   onClearCache,
   onToggleFullscreen,
   onOpenSettings,
+  onOpenHelp,
   onLockSystem,
   canSaveCurrentPlaylist,
   onSaveCurrentPlaylist,
@@ -604,6 +625,13 @@ export function Playlist({
   const [isSortMenuOpen, setIsSortMenuOpen] = useState(false)
   const [isAnnouncementsMenuOpen, setIsAnnouncementsMenuOpen] = useState(false)
   const [isPlayersMenuOpen, setIsPlayersMenuOpen] = useState(false)
+  const [effectAssignmentItem, setEffectAssignmentItem] = useState<{ itemId: string; playlistId: string; filePath: string | null; x: number; y: number } | null>(null)
+  const [effectAssignmentConfirmation, setEffectAssignmentConfirmation] = useState<
+    | { mode: 'remove'; buttonId: string }
+    | { mode: 'replace'; buttonId: string; emptyButtonId: string | null }
+    | null
+  >(null)
+  const [truncatedNotesItemIds, setTruncatedNotesItemIds] = useState<Set<string>>(() => new Set())
   const [floatingTooltip, setFloatingTooltip] = useState<{ text: string; x: number; y: number } | null>(null)
   const [refreshSummary, setRefreshSummary] = useState<RefreshPlaylistResult | null>(null)
   const [isRefreshSummaryOpen, setIsRefreshSummaryOpen] = useState(false)
@@ -628,6 +656,8 @@ export function Playlist({
   const saveMenuRef = useRef<HTMLDivElement | null>(null)
   const sortMenuRef = useRef<HTMLDivElement | null>(null)
   const rowContextMenuRef = useRef<HTMLDivElement | null>(null)
+  const effectAssignmentMenuRef = useRef<HTMLDivElement | null>(null)
+  const notesInputRefs = useRef(new Map<string, HTMLInputElement>())
   const playlistContextMenuRef = useRef<HTMLDivElement | null>(null)
   const playlistNameDialogInputRef = useRef<HTMLInputElement | null>(null)
   const dragGhostRef = useRef<HTMLElement | null>(null)
@@ -651,6 +681,8 @@ export function Playlist({
       placement: 'before' | 'after'
     } | null
   } | null>(null)
+  const onMovePlaylistRef = useRef(onMovePlaylist)
+  onMovePlaylistRef.current = onMovePlaylist
   const suppressPlaylistTabClickRef = useRef<string | null>(null)
   const [playlistTableWidth, setPlaylistTableWidth] = useState(0)
   const [playlistTitleColumnWidth, setPlaylistTitleColumnWidth] = useState<number | null>(null)
@@ -712,6 +744,31 @@ export function Playlist({
       firstItemId,
     }
   }, [items])
+
+  useEffect(() => {
+    const animationFrame = window.requestAnimationFrame(() => {
+      const nextTruncatedIds = new Set<string>()
+
+      notesInputRefs.current.forEach((input, itemId) => {
+        if (input.value.trim().length > 0 && input.scrollWidth > input.clientWidth + 1) {
+          nextTruncatedIds.add(itemId)
+        }
+      })
+
+      setTruncatedNotesItemIds((current) => {
+        if (
+          current.size === nextTruncatedIds.size &&
+          [...current].every((itemId) => nextTruncatedIds.has(itemId))
+        ) {
+          return current
+        }
+
+        return nextTruncatedIds
+      })
+    })
+
+    return () => window.cancelAnimationFrame(animationFrame)
+  }, [items, normalizedSearchTerm, resolvedPlaylistNotesColumnWidth])
 
   useEffect(() => {
     const table = playlistScrollRef.current
@@ -858,6 +915,32 @@ export function Playlist({
       window.removeEventListener('keydown', handleEscape)
     }
   }, [isSaveMenuOpen, isSortMenuOpen, playlistContextMenu, rowContextMenu])
+
+  useEffect(() => {
+    if (!effectAssignmentItem) {
+      return
+    }
+
+    function handlePointerDown(event: MouseEvent) {
+      if (!effectAssignmentMenuRef.current?.contains(event.target as Node)) {
+        setEffectAssignmentItem(null)
+      }
+    }
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setEffectAssignmentItem(null)
+      }
+    }
+
+    document.addEventListener('mousedown', handlePointerDown)
+    window.addEventListener('keydown', handleEscape)
+
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      window.removeEventListener('keydown', handleEscape)
+    }
+  }, [effectAssignmentItem])
 
   useEffect(() => {
     if (!volumePrompt && !oppositeTrackPrompt) {
@@ -1043,7 +1126,7 @@ export function Playlist({
 
   function getClampedContextMenuPosition(x: number, y: number) {
     const menuWidth = 220
-    const menuHeight = 104
+    const menuHeight = 180
     const viewportPadding = 12
     const maxX = Math.max(viewportPadding, window.innerWidth - menuWidth - viewportPadding)
     const maxY = Math.max(viewportPadding, window.innerHeight - menuHeight - viewportPadding)
@@ -1694,15 +1777,12 @@ export function Playlist({
     }
   }
 
-  function handleOpenInDevelopmentMessage() {
+  function handleOpenHelpClick() {
     setIsSaveMenuOpen(false)
     setIsAnnouncementsMenuOpen(false)
     setIsPlayersMenuOpen(false)
     setIsSortMenuOpen(false)
-    setMessageDialog({
-      tone: 'info',
-      message: 'Em desenvolvimento...',
-    })
+    onOpenHelp()
   }
 
   function handleOpenSettingsClick() {
@@ -1719,6 +1799,53 @@ export function Playlist({
     setIsPlayersMenuOpen(false)
     setIsSortMenuOpen(false)
     onLockSystem()
+  }
+
+  function assignItemToEffectCard(buttonId: string) {
+    if (!effectAssignmentItem) {
+      return
+    }
+
+    const previousButtonId = soundEffectCards.find(
+      (card) => card.filePath && card.filePath === effectAssignmentItem.filePath,
+    )?.id ?? null
+    const targetCard = soundEffectCards.find((card) => card.id === buttonId)
+
+    if (buttonId === previousButtonId) {
+      setEffectAssignmentConfirmation({ mode: 'remove', buttonId })
+      return
+    }
+
+    if (targetCard?.filePath) {
+      const emptyButtonId = soundEffectCards.find((card) => !card.filePath)?.id ?? null
+      setEffectAssignmentConfirmation({ mode: 'replace', buttonId, emptyButtonId })
+      return
+    }
+
+    completeEffectAssignment(buttonId)
+  }
+
+  function completeEffectAssignment(buttonId: string, moveCurrentToButtonId: string | null = null) {
+    if (!effectAssignmentItem) {
+      return
+    }
+
+    const previousButtonId = soundEffectCards.find(
+      (card) => card.filePath && card.filePath === effectAssignmentItem.filePath,
+    )?.id ?? null
+    onAssignPlaylistItemToSoundEffect(buttonId, effectAssignmentItem.itemId, previousButtonId, moveCurrentToButtonId)
+    setEffectAssignmentItem(null)
+    setEffectAssignmentConfirmation(null)
+  }
+
+  function openEffectAssignmentMenu(event: ReactMouseEvent<HTMLButtonElement>, itemId: string, playlistId: string, filePath: string | null) {
+    const rect = event.currentTarget.getBoundingClientRect()
+    const menuWidth = 188
+    const menuHeight = 246
+    const viewportPadding = 12
+    const x = Math.max(viewportPadding, Math.round(rect.left - menuWidth - 6))
+    const y = Math.max(viewportPadding, Math.round(rect.top - menuHeight - 6))
+    setEffectAssignmentItem({ itemId, playlistId, filePath, x, y })
   }
 
   async function handleToggleFullscreenClick() {
@@ -1989,7 +2116,10 @@ export function Playlist({
     document.body.style.removeProperty('cursor')
   }
 
-  function findPlaylistTabDropTarget(clientX: number, clientY: number) {
+  function findPlaylistTabDropTarget(sourcePlaylistId: string, clientX: number, clientY: number) {
+    const tabShells = Array.from(document.querySelectorAll<HTMLElement>('[data-playlist-id]'))
+    const sourceIndex = tabShells.findIndex((tabShell) => tabShell.dataset.playlistId?.trim() === sourcePlaylistId)
+
     for (const element of document.elementsFromPoint(clientX, clientY)) {
       if (!(element instanceof HTMLElement)) {
         continue
@@ -2007,10 +2137,10 @@ export function Playlist({
         return null
       }
 
-      const rect = tabShell.getBoundingClientRect()
+      const targetIndex = tabShells.indexOf(tabShell)
       return {
         playlistId,
-        placement: clientX >= rect.left + rect.width / 2 ? 'after' : 'before',
+        placement: sourceIndex >= 0 && sourceIndex < targetIndex ? 'after' : 'before',
       } as const
     }
 
@@ -2037,7 +2167,7 @@ export function Playlist({
       document.body.style.setProperty('cursor', 'grabbing')
     }
 
-    const hoveredDropTarget = findPlaylistTabDropTarget(event.clientX, event.clientY)
+    const hoveredDropTarget = findPlaylistTabDropTarget(pointerDrag.playlistId, event.clientX, event.clientY)
     const nextDropTarget =
       hoveredDropTarget && hoveredDropTarget.playlistId !== pointerDrag.playlistId ? hoveredDropTarget : null
 
@@ -2062,7 +2192,7 @@ export function Playlist({
     }
 
     if (shouldMove && pointerDrag.dropTarget) {
-      onMovePlaylist(pointerDrag.playlistId, pointerDrag.dropTarget.playlistId, pointerDrag.dropTarget.placement)
+      onMovePlaylistRef.current(pointerDrag.playlistId, pointerDrag.dropTarget.playlistId, pointerDrag.dropTarget.placement)
     }
 
     cleanupPlaylistTabPointerDrag()
@@ -2102,7 +2232,7 @@ export function Playlist({
       window.removeEventListener('blur', cleanupPlaylistTabPointerDrag)
       cleanupPlaylistTabPointerDrag()
     }
-  }, [onMovePlaylist])
+  }, [])
 
   function handlePlaylistColumnResizePointerDown(event: ReactMouseEvent<HTMLButtonElement>) {
     if (event.button !== 0 || resolvedPlaylistTitleColumnWidth === null) {
@@ -2193,6 +2323,26 @@ export function Playlist({
             >
               {isOpeningPlaylist ? 'Abrindo...' : 'Menu'}
             </button>
+            <div className="playlist-quick-actions" aria-label="Atalhos rápidos">
+              <button
+                className="playlist-quick-action"
+                type="button"
+                onClick={() => void handleToggleFullscreenClick()}
+                title="Tela Cheia (F11)"
+                aria-label="Tela Cheia"
+              >
+                <PlaylistMenuIcon icon="fullscreen" />
+              </button>
+              <button
+                className="playlist-quick-action"
+                type="button"
+                onClick={handleLockSystemClick}
+                title="Bloquear"
+                aria-label="Bloquear"
+              >
+                <PlaylistMenuIcon icon="lock" />
+              </button>
+            </div>
             {isSaveMenuOpen ? (
               <div className="playlist-save-menu" role="menu" aria-label="Menu da playlist">
                 <button className="playlist-save-menu-item" type="button" role="menuitem" onClick={() => void handleOpenSavedPlaylist()}>
@@ -2338,7 +2488,7 @@ export function Playlist({
                 <button className="playlist-save-menu-item" type="button" role="menuitem" onClick={handleLockSystemClick}>
                   <PlaylistMenuLabel icon="lock" label="Bloquear" />
                 </button>
-                <button className="playlist-save-menu-item" type="button" role="menuitem" onClick={handleOpenInDevelopmentMessage}>
+                <button className="playlist-save-menu-item" type="button" role="menuitem" onClick={handleOpenHelpClick}>
                   <PlaylistMenuLabel icon="help" label="Ajuda" />
                 </button>
               </div>
@@ -2487,6 +2637,13 @@ export function Playlist({
             <li className="playlist-empty">Nenhuma mídia encontrada.</li>
           ) : (
             visibleItems.map(({ item, index, playlistId, playlistName, isFromAnotherPlaylist }) => {
+              const isAssignedToTrackA = assignedTrackItemIds.A === item.id
+              const isAssignedToTrackB = assignedTrackItemIds.B === item.id
+              const isAssignedToVideoPlayer = assignedTrackItemIds.video === item.id
+              const isAssignedToImagePlayer = assignedTrackItemIds.image === item.id
+              const assignedSoundEffectCardIndex = item.filePath
+                ? soundEffectCards.findIndex((card) => card.filePath === item.filePath)
+                : -1
               const titleName = stripDisplayedExtension(item.name)
               const titleLabel = isImagePlaylistItem(item)
                 ? titleName
@@ -2497,6 +2654,11 @@ export function Playlist({
                 key={item.id}
                 className={[
                   'playlist-row',
+                  isAssignedToTrackA ? 'is-assigned-to-track is-assigned-to-track-a' : '',
+                  isAssignedToTrackB ? 'is-assigned-to-track is-assigned-to-track-b' : '',
+                  isAssignedToVideoPlayer ? 'is-assigned-to-track is-assigned-to-video-player' : '',
+                  isAssignedToImagePlayer ? 'is-assigned-to-track is-assigned-to-image-player' : '',
+                  assignedSoundEffectCardIndex >= 0 ? 'is-assigned-to-track is-assigned-to-sound-effect' : '',
                   draggedItemId === item.id ? 'is-dragging' : '',
                   rowContextMenu?.itemId === item.id && rowContextMenu.playlistId === playlistId ? 'is-context-selected' : '',
                   dragIndicator?.itemId === item.id && dragIndicator.placement === 'before' ? 'drop-before' : '',
@@ -2516,36 +2678,21 @@ export function Playlist({
                 }}
                 onDrop={(event) => handleRowDrop(event, item.id)}
               >
-                <span className="playlist-sequence">{index + 1}</span>
+                <span className="playlist-row-media-indicator">
+                  <span className="playlist-sequence">{index + 1}</span>
+                  <img
+                    className="playlist-media-type-icon"
+                    src={isVisualPlaylistItem(item) ? (isImagePlaylistItem(item) ? imageIcon : videoIcon) : noteIcon}
+                    alt=""
+                    aria-hidden="true"
+                  />
+                </span>
                 <div className="playlist-title-cell">
-                  <strong
-                    onMouseEnter={(event) =>
-                      showFloatingTooltip(
-                        titleLabel,
-                        event.currentTarget,
-                      )
-                    }
-                    onMouseLeave={hideFloatingTooltip}
-                    onFocus={(event) =>
-                      showFloatingTooltip(
-                        titleLabel,
-                        event.currentTarget,
-                      )
-                    }
-                    onBlur={hideFloatingTooltip}
-                  >
+                  <strong>
                     <span className="playlist-title-text">
                       <span>
                         {titleLabel}
                       </span>
-                      {isVisualPlaylistItem(item) ? (
-                        <img
-                          className="playlist-media-type-icon"
-                          src={isImagePlaylistItem(item) ? imageIcon : videoIcon}
-                          alt=""
-                          aria-hidden="true"
-                        />
-                      ) : null}
                     </span>
                   </strong>
                   {isFromAnotherPlaylist ? <span className="playlist-origin-badge">{playlistName}</span> : null}
@@ -2558,8 +2705,15 @@ export function Playlist({
                   onMouseDown={handlePlaylistColumnResizePointerDown}
                   onClick={(event) => event.preventDefault()}
                 />
-                <div className="playlist-notes-cell">
+                <div className={`playlist-notes-cell ${truncatedNotesItemIds.has(item.id) ? 'has-hidden-text' : ''}`}>
                   <input
+                    ref={(element) => {
+                      if (element) {
+                        notesInputRefs.current.set(item.id, element)
+                      } else {
+                        notesInputRefs.current.delete(item.id)
+                      }
+                    }}
                     className="playlist-notes-input"
                     type="text"
                     value={item.notes}
@@ -2574,27 +2728,52 @@ export function Playlist({
                     onFocus={(event) => showFloatingTooltip(item.notes || 'Anotações', event.currentTarget)}
                     onBlur={hideFloatingTooltip}
                   />
+                  {truncatedNotesItemIds.has(item.id) ? (
+                    <span className="playlist-notes-overflow-indicator" title="Há mais texto nesta anotação" aria-label="Há mais texto nesta anotação">
+                      ...
+                    </span>
+                  ) : null}
                 </div>
                 <div className="quick-actions">
                   {isVisualPlaylistItem(item) ? (
-                    <>
-                      <button type="button" onClick={() => void handlePreviewVideo(item.id, playlistId)}>
-                        Preview/Projetor
-                      </button>
                       <button
+                        className={
+                          isImagePlaylistItem(item)
+                            ? isAssignedToImagePlayer
+                              ? 'is-assigned-to-track'
+                              : ''
+                            : isAssignedToVideoPlayer
+                              ? 'is-assigned-to-track'
+                              : ''
+                        }
                         type="button"
                         onClick={() => (isImagePlaylistItem(item) ? onSendToImagePlayer(item.id, playlistId) : onSendToVideoPlayer(item.id, playlistId))}
                       >
                         {isImagePlaylistItem(item) ? 'Image Player' : 'Video Player'}
                       </button>
-                    </>
                   ) : (
                     <>
-                      <button type="button" onClick={() => onAssignToTrack('A', item.id, false, playlistId)}>
+                      <button
+                        className={isAssignedToTrackA ? 'is-assigned-to-track' : ''}
+                        type="button"
+                        onClick={() => onAssignToTrack('A', item.id, false, playlistId)}
+                      >
                         Pista A
                       </button>
-                      <button type="button" onClick={() => onAssignToTrack('B', item.id, false, playlistId)}>
+                      <button
+                        className={isAssignedToTrackB ? 'is-assigned-to-track' : ''}
+                        type="button"
+                        onClick={() => onAssignToTrack('B', item.id, false, playlistId)}
+                      >
                         Pista B
+                      </button>
+                      <button
+                        className={`quick-action-fx ${assignedSoundEffectCardIndex >= 0 ? 'is-assigned-to-sound-effect' : ''}`}
+                        type="button"
+                        onClick={(event) => openEffectAssignmentMenu(event, item.id, playlistId, item.filePath ?? null)}
+                        title="Enviar para um card de Efeitos Sonoros"
+                      >
+                        {assignedSoundEffectCardIndex >= 0 ? `FX (${assignedSoundEffectCardIndex + 1})` : 'FX'}
                       </button>
                     </>
                   )}
@@ -2676,6 +2855,111 @@ export function Playlist({
               >
                 {playlistNameDialog.mode === 'create' ? 'Criar' : 'Salvar'}
               </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {typeof document !== 'undefined' && effectAssignmentItem
+        ? createPortal(
+            <div
+              ref={effectAssignmentMenuRef}
+              className="playlist-fx-context-menu"
+              role="menu"
+              aria-label="Selecionar card de efeito sonoro"
+              style={{ left: effectAssignmentItem.x, top: effectAssignmentItem.y }}
+            >
+              {soundEffectCards.map((card, index) => (
+                <button
+                  key={card.id}
+                  className={
+                    card.filePath &&
+                    card.filePath === effectAssignmentItem.filePath &&
+                    soundEffectCards.findIndex((candidate) => candidate.filePath === effectAssignmentItem.filePath) === index
+                      ? 'is-assigned'
+                      : ''
+                  }
+                  type="button"
+                  role="menuitem"
+                  onClick={() => assignItemToEffectCard(card.id)}
+                >
+                  FX ({index + 1})
+                </button>
+              ))}
+            </div>,
+            document.body,
+          )
+        : null}
+
+      {effectAssignmentConfirmation ? (
+        <div
+          className="playlist-dialog-backdrop playlist-effect-assignment-backdrop"
+          role="presentation"
+          onClick={() => setEffectAssignmentConfirmation(null)}
+        >
+          <div
+            className="playlist-dialog playlist-dialog-danger"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="effect-assignment-confirmation-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="playlist-dialog-header">
+              <span className="playlist-dialog-eyebrow">Efeitos Sonoros</span>
+              <h2 id="effect-assignment-confirmation-title" className="playlist-dialog-title">
+                {effectAssignmentConfirmation.mode === 'remove' ? 'Retirar música do Card?' : 'Card já possui uma música'}
+              </h2>
+            </div>
+            <p className="playlist-effect-assignment-message">
+              {effectAssignmentConfirmation.mode === 'remove'
+                ? 'A música será removida deste Card de efeitos sonoros.'
+                : 'Escolha o que fazer com a música que já está neste Card antes de inserir a nova.'}
+            </p>
+            <div className="playlist-dialog-actions">
+              <button
+                className="playlist-dialog-button is-secondary"
+                type="button"
+                onClick={() => setEffectAssignmentConfirmation(null)}
+              >
+                Cancelar
+              </button>
+              {effectAssignmentConfirmation.mode === 'remove' ? (
+                <button
+                  className="playlist-dialog-button is-primary"
+                  type="button"
+                  onClick={() => {
+                    onRemoveSoundEffectAudio(effectAssignmentConfirmation.buttonId)
+                    setEffectAssignmentItem(null)
+                    setEffectAssignmentConfirmation(null)
+                  }}
+                >
+                  Retirar música
+                </button>
+              ) : (
+                <>
+                  <button
+                    className="playlist-dialog-button is-secondary"
+                    type="button"
+                    onClick={() => completeEffectAssignment(effectAssignmentConfirmation.buttonId)}
+                  >
+                    Retirar música atual
+                  </button>
+                  <button
+                    className="playlist-dialog-button is-primary"
+                    type="button"
+                    disabled={!effectAssignmentConfirmation.emptyButtonId}
+                    title={effectAssignmentConfirmation.emptyButtonId ? undefined : 'Não há Card vazio disponível'}
+                    onClick={() =>
+                      completeEffectAssignment(
+                        effectAssignmentConfirmation.buttonId,
+                        effectAssignmentConfirmation.emptyButtonId,
+                      )
+                    }
+                  >
+                    Deslocar música atual para Card Vazio
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -3069,47 +3353,99 @@ export function Playlist({
               className="playlist-row-context-menu"
               style={{ left: rowContextMenu.x, top: rowContextMenu.y }}
               role="menu"
-              aria-label="Ações rápidas da música"
+              aria-label="Ações rápidas da mídia"
             >
-              {isVisualPlaylistItem(resolveVisiblePlaylistItem(rowContextMenu.itemId, rowContextMenu.playlistId) ?? { extension: '' }) ? (
-                <button
-                  className="playlist-row-context-item"
-                  type="button"
-                  role="menuitem"
-                  onClick={() => void handlePreviewVideo(rowContextMenu.itemId, rowContextMenu.playlistId)}
-                >
-                  Preview do Vídeo
-                </button>
-              ) : null}
-              <button
-                className="playlist-row-context-item"
-                type="button"
-                role="menuitem"
-                onClick={() => handlePlayItemOnTrack('A', rowContextMenu.itemId, rowContextMenu.playlistId)}
-              >
-                Executar na Pista A
-              </button>
-              <button
-                className="playlist-row-context-item"
-                type="button"
-                role="menuitem"
-                onClick={() => handlePlayItemOnTrack('B', rowContextMenu.itemId, rowContextMenu.playlistId)}
-              >
-                Executar na Pista B
-              </button>
-              {!isVisualPlaylistItem(resolveVisiblePlaylistItem(rowContextMenu.itemId, rowContextMenu.playlistId) ?? { extension: '' }) ? (
-                <button
-                  className="playlist-row-context-item"
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setRowContextMenu(null)
-                    void onPreviewPrivateAudio(rowContextMenu.itemId, rowContextMenu.playlistId)
-                  }}
-                >
-                  Preview na Saída Privada
-                </button>
-              ) : null}
+              {(() => {
+                const contextItem = resolveVisiblePlaylistItem(rowContextMenu.itemId, rowContextMenu.playlistId)
+
+                if (!contextItem) {
+                  return null
+                }
+
+                if (isImagePlaylistItem(contextItem)) {
+                  return (
+                    <>
+                      <button
+                        className="playlist-row-context-item"
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setRowContextMenu(null)
+                          onSendToImagePlayer(rowContextMenu.itemId, rowContextMenu.playlistId)
+                        }}
+                      >
+                        Executar no Image Player
+                      </button>
+                      <button
+                        className="playlist-row-context-item"
+                        type="button"
+                        role="menuitem"
+                        onClick={() => void handlePreviewVideo(rowContextMenu.itemId, rowContextMenu.playlistId)}
+                      >
+                        Pré-Visualizar
+                      </button>
+                    </>
+                  )
+                }
+
+                if (isVisualPlaylistItem(contextItem)) {
+                  return (
+                    <>
+                      <button
+                        className="playlist-row-context-item"
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setRowContextMenu(null)
+                          onSendToVideoPlayer(rowContextMenu.itemId, rowContextMenu.playlistId)
+                        }}
+                      >
+                        Executar no Vídeo Player
+                      </button>
+                      <button
+                        className="playlist-row-context-item"
+                        type="button"
+                        role="menuitem"
+                        onClick={() => void handlePreviewVideo(rowContextMenu.itemId, rowContextMenu.playlistId)}
+                      >
+                        Pré-Visualizar
+                      </button>
+                    </>
+                  )
+                }
+
+                return (
+                  <>
+                    <button
+                      className="playlist-row-context-item"
+                      type="button"
+                      role="menuitem"
+                      onClick={() => handlePlayItemOnTrack('A', rowContextMenu.itemId, rowContextMenu.playlistId)}
+                    >
+                      Executar na Pista A
+                    </button>
+                    <button
+                      className="playlist-row-context-item"
+                      type="button"
+                      role="menuitem"
+                      onClick={() => handlePlayItemOnTrack('B', rowContextMenu.itemId, rowContextMenu.playlistId)}
+                    >
+                      Executar na Pista B
+                    </button>
+                    <button
+                      className="playlist-row-context-item"
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setRowContextMenu(null)
+                        void onPreviewPrivateAudio(rowContextMenu.itemId, rowContextMenu.playlistId)
+                      }}
+                    >
+                        Pré-Visualizar
+                    </button>
+                  </>
+                )
+              })()}
             </div>,
             document.body,
           )
