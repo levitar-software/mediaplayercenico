@@ -338,7 +338,7 @@ export function SoundEffectsPanel({
   }
 
   function handleVolumeSliderChange(event: ChangeEvent<HTMLInputElement>) {
-    onVolumeChange(Number(event.target.value) / 100)
+    onVolumeChange(Number(event.target.value) / 1000)
   }
 
   function handleMainVolumeWheel(event: ReactWheelEvent<HTMLInputElement>) {
@@ -508,6 +508,8 @@ export function SoundEffectsPanel({
   }
 
   const isVolumeOn = volume > 0.0001
+  const shouldOpenEffectSubmenusToLeft = Boolean(contextMenu && contextMenu.x + 232 + 360 > window.innerWidth - 12)
+  const shouldOpenEffectSubmenusUpward = Boolean(contextMenu && contextMenu.y + 420 > window.innerHeight - 12)
 
   return (
     <>
@@ -602,9 +604,10 @@ export function SoundEffectsPanel({
                     <input
                       type="range"
                       min="0"
-                      max="100"
-                      value={Math.round(button.volume * 100)}
-                      onChange={(event) => onButtonVolumeChange(button.id, Number(event.target.value) / 100)}
+                      max="1000"
+                      step="1"
+                      value={Math.round(button.volume * 1000)}
+                      onChange={(event) => onButtonVolumeChange(button.id, Number(event.target.value) / 1000)}
                       onWheel={(event) => handleButtonWheel(event, button.id, button.volume)}
                       onMouseDown={(event) => handleButtonVolumeMiddleMouseDown(event, button.id, button.volume)}
                       style={{ '--effect-card-volume-progress': `${button.volume * 100}%` } as CSSProperties}
@@ -656,8 +659,9 @@ export function SoundEffectsPanel({
             <input
               type="range"
               min="0"
-              max="100"
-              value={Math.round(volume * 100)}
+              max="1000"
+              step="1"
+              value={Math.round(volume * 1000)}
               onChange={handleVolumeSliderChange}
               onWheel={handleMainVolumeWheel}
               onMouseDown={handleMainVolumeMiddleMouseDown}
@@ -671,7 +675,9 @@ export function SoundEffectsPanel({
         ? createPortal(
             <div
               ref={contextMenuRef}
-              className="track-context-menu effect-context-menu"
+              className={`track-context-menu effect-context-menu ${shouldOpenEffectSubmenusToLeft ? 'opens-submenus-left' : ''} ${
+                shouldOpenEffectSubmenusUpward ? 'opens-submenus-upward' : ''
+              }`}
               style={{ left: contextMenu.x, top: contextMenu.y }}
               role="menu"
               aria-label="Ações do efeito sonoro"
@@ -684,6 +690,9 @@ export function SoundEffectsPanel({
                   <div className="effect-submenu-wrap">
                     <button className="track-context-item effect-submenu-trigger" type="button" role="menuitem" aria-haspopup="menu">
                       Reiniciar Música
+                      <span className="effect-submenu-chevron" aria-hidden="true">
+                        ▸
+                      </span>
                     </button>
                     <div className="track-context-menu effect-restart-submenu" role="menu" aria-label="Opções para reiniciar música">
                       <button className="track-context-item" type="button" role="menuitem" onClick={() => handleRestartAudioClick(true)}>
@@ -697,7 +706,7 @@ export function SoundEffectsPanel({
                 </>
               ) : null}
               <button className="track-context-item" type="button" role="menuitem" onClick={() => void handleAssignAudioClick()}>
-                Inserir Música
+              {getMenuButton()?.audioFile ? 'Substituir Música' : 'Inserir Música'}
               </button>
               {getMenuButton()?.audioFile ? (
                 <>
@@ -712,6 +721,9 @@ export function SoundEffectsPanel({
               <div className="effect-submenu-wrap">
                 <button className="track-context-item effect-submenu-trigger" type="button" role="menuitem" aria-haspopup="menu">
                   Saída de Áudio
+                  <span className="effect-submenu-chevron" aria-hidden="true">
+                    ▸
+                  </span>
                 </button>
                 <div className="track-context-menu effect-output-submenu" role="menu" aria-label="Saída de áudio do efeito">
                   {(() => {

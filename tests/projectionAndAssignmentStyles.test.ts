@@ -5,6 +5,16 @@ import { describe, expect, it } from 'vitest'
 const projectFile = (...segments: string[]) => path.join(process.cwd(), ...segments)
 
 describe('projection and playlist assignment highlights', () => {
+  it('uses 15 seconds for the long fade in both audio and video players', async () => {
+    const [audioPlayerSource, videoPlayerSource] = await Promise.all([
+      readFile(projectFile('src', 'components', 'TrackPlayer.tsx'), 'utf8'),
+      readFile(projectFile('src', 'components', 'VideoTrackPlayer.tsx'), 'utf8'),
+    ])
+
+    expect(audioPlayerSource).toContain('onClick={() => handleQuickFade(15)}')
+    expect(videoPlayerSource).toContain('onClick={() => handleQuickFade(15)}')
+  })
+
   it('gives the projector button the active treatment while a projection is active', async () => {
     const [playerSource, styles] = await Promise.all([
       readFile(projectFile('src', 'components', 'VideoTrackPlayer.tsx'), 'utf8'),
@@ -20,7 +30,7 @@ describe('projection and playlist assignment highlights', () => {
     const styles = await readFile(projectFile('src', 'components', 'Playlist.css'), 'utf8')
     const assignedRowRule = styles.match(/\.playlist-row\.is-assigned-to-track\s*\{([\s\S]*?)\n\}/)?.[1] ?? ''
 
-    expect(assignedRowRule).toContain('rgba(87, 214, 115, 0.075)')
+    expect(assignedRowRule).toContain('rgba(87, 214, 115, 0.085)')
     expect(assignedRowRule).not.toContain('border-color: rgba(87, 214, 115')
     expect(assignedRowRule).not.toContain('box-shadow:')
   })

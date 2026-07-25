@@ -518,16 +518,17 @@
 }
 
 .effect-submenu-trigger {
-  position: relative;
-  padding-right: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-right: 12px;
 }
 
-.effect-submenu-trigger::after {
-  content: '>';
-  position: absolute;
-  right: 18px;
-  color: rgba(121, 207, 237, 0.92);
-  font-weight: 900;
+.effect-submenu-chevron {
+  flex: 0 0 auto;
+  color: rgba(244, 240, 232, 0.56);
+  font-size: 0.72rem;
 }
 
 .track-context-menu.effect-output-submenu {
@@ -548,6 +549,18 @@
   top: 0;
   display: none;
   min-width: 220px;
+}
+
+.effect-context-menu.opens-submenus-left .effect-output-submenu,
+.effect-context-menu.opens-submenus-left .effect-restart-submenu {
+  left: auto;
+  right: calc(100% - 1px);
+}
+
+.effect-context-menu.opens-submenus-upward .effect-output-submenu,
+.effect-context-menu.opens-submenus-upward .effect-restart-submenu {
+  top: auto;
+  bottom: 0;
 }
 
 .effect-submenu-wrap:hover .effect-output-submenu,

@@ -1,7 +1,7 @@
 export const FADER_WHEEL_SENSITIVITY_OPTIONS = [
-  { id: 'low', label: 'Baixa', description: 'de 10% em 10%' },
-  { id: 'medium', label: 'Media', description: 'de 5% em 5%' },
-  { id: 'high', label: 'Alta', description: 'de 1% em 1%' },
+  { id: 'low', label: 'Baixa', description: 'de 2% em 2%' },
+  { id: 'medium', label: 'Media', description: 'de 0,5% em 0,5%' },
+  { id: 'high', label: 'Alta', description: 'de 0,1% em 0,1%' },
 ] as const
 
 export type FaderWheelSensitivity = (typeof FADER_WHEEL_SENSITIVITY_OPTIONS)[number]['id']
@@ -13,9 +13,9 @@ export const DEFAULT_FADER_MIDDLE_CLICK_ACTION: FaderMiddleClickAction = 'fade'
 export const DEFAULT_FADER_MIDDLE_CLICK_FADE_SECONDS = 5
 
 const FADER_WHEEL_STEP_BY_SENSITIVITY: Record<FaderWheelSensitivity, number> = {
-  low: 0.1,
-  medium: 0.05,
-  high: 0.01,
+  low: 0.02,
+  medium: 0.005,
+  high: 0.001,
 }
 
 export function normalizeFaderWheelSensitivity(value: unknown): FaderWheelSensitivity {
@@ -66,7 +66,7 @@ export function getFaderWheelStep(
     return baseStep
   }
 
-  return Math.max(0.01, baseStep / 2)
+  return Math.max(0.0005, baseStep / 2)
 }
 
 function clampValue(value: number, min: number, max: number) {

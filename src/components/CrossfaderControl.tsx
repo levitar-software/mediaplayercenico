@@ -259,16 +259,14 @@ export function CrossfaderControl({
 
     event.preventDefault()
 
-    const nextVolume = Math.round(
-      getNextFaderWheelValue({
-        currentValue: masterVolume,
-        step: getFaderWheelStep(faderWheelSensitivity, { isFineAdjustment: event.shiftKey }) * 100,
-        deltaY: event.deltaY,
-        deltaX: event.deltaX,
-        min: 0,
-        max: 100,
-      }),
-    )
+    const nextVolume = getNextFaderWheelValue({
+      currentValue: masterVolume,
+      step: getFaderWheelStep(faderWheelSensitivity, { isFineAdjustment: event.shiftKey }) * 100,
+      deltaY: event.deltaY,
+      deltaX: event.deltaX,
+      min: 0,
+      max: 100,
+    })
 
     void onMasterVolumeChange(nextVolume)
   }
@@ -307,9 +305,10 @@ export function CrossfaderControl({
               className="master-volume-slider"
               type="range"
               min="0"
-              max="100"
-              value={masterVolume}
-              onChange={(event) => onMasterVolumeChange(Number(event.target.value))}
+              max="1000"
+              step="1"
+              value={Math.round(masterVolume * 10)}
+              onChange={(event) => onMasterVolumeChange(Number(event.target.value) / 10)}
               onWheel={handleMasterVolumeWheel}
               onMouseDown={handleMasterVolumeMiddleMouseDown}
               aria-label={`Volume master do app em ${masterVolume}%`}

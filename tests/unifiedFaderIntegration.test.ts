@@ -30,4 +30,19 @@ describe('unified fader integration', () => {
     expect(styles).toContain('var(--effect-card-volume-progress)')
     expect(styles).toContain('rgba(244, 240, 232, 0.24)')
   })
+
+  it('keeps one decimal of precision in the volume sliders', async () => {
+    const [trackSource, videoSource, effectsSource, microphoneSource, crossfaderSource, appSource] = await Promise.all([
+      readFile(projectFile('src', 'components', 'TrackPlayer.tsx'), 'utf8'),
+      readFile(projectFile('src', 'components', 'VideoTrackPlayer.tsx'), 'utf8'),
+      readFile(projectFile('src', 'components', 'SoundEffectsPanel.tsx'), 'utf8'),
+      readFile(projectFile('src', 'components', 'MicrophoneManagerPanel.tsx'), 'utf8'),
+      readFile(projectFile('src', 'components', 'CrossfaderControl.tsx'), 'utf8'),
+      readFile(projectFile('src', 'App.tsx'), 'utf8'),
+    ])
+
+    for (const source of [trackSource, videoSource, effectsSource, microphoneSource, crossfaderSource, appSource]) {
+      expect(source).toContain('max="1000"')
+    }
+  })
 })

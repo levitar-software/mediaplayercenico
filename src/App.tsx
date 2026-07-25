@@ -4,9 +4,11 @@ import {
   useEffectEvent,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
 } from 'react'
+import { createPortal } from 'react-dom'
 import './App.css'
 import { getActionDefinition, groupActionsByCategory, type AppActionDefinition } from './actions/actionRegistry'
 import { CrossfaderControl } from './components/CrossfaderControl'
@@ -1689,6 +1691,7 @@ function App() {
   const [activeIntegrationSettingsSubTab, setActiveIntegrationSettingsSubTab] = useState<IntegrationSettingsSubTabId>('lumikit-show')
   const [startupProjectorBlackoutEnabled, setStartupProjectorBlackoutEnabled] = useState(true)
   const [isCurrentProjectorBlackoutRemoved, setIsCurrentProjectorBlackoutRemoved] = useState(false)
+  const [videoPlayerContextMenu, setVideoPlayerContextMenu] = useState<{ x: number; y: number } | null>(null)
   const [audioOutputDevices, setAudioOutputDevices] = useState<AudioOutputDevice[]>([
     {
       deviceId: DEFAULT_AUDIO_OUTPUT_DEVICE_ID,
@@ -1793,6 +1796,24 @@ function App() {
   }, [])
   const playlistItems = activePlaylist.items
   const saveTarget = activePlaylist.saveTarget
+
+  useEffect(() => {
+    if (!videoPlayerContextMenu) {
+      return
+    }
+
+    function closeContextMenu(event: PointerEvent) {
+      const target = event.target as HTMLElement | null
+
+      if (!target?.closest('.video-player-context-menu')) {
+        setVideoPlayerContextMenu(null)
+      }
+    }
+
+    window.addEventListener('pointerdown', closeContextMenu)
+    return () => window.removeEventListener('pointerdown', closeContextMenu)
+  }, [videoPlayerContextMenu])
+
   activePlaylistIdRef.current = activePlaylistId
   trackBDisplayModeRef.current = trackBDisplayMode
   isSystemLockedRef.current = isSystemLocked
@@ -4078,6 +4099,19 @@ function App() {
     setIsEffectsModeEnabled(false)
   }
 
+  function handleCurrentProjectorBlackoutRemovalChange(nextValue: boolean) {
+    setIsCurrentProjectorBlackoutRemoved(nextValue)
+    void window.playerDesktop.setIdleProjectionSuppressed(nextValue)
+  }
+
+  function handleVideoPlayerContextMenu(event: ReactMouseEvent<HTMLButtonElement>) {
+    event.preventDefault()
+    setVideoPlayerContextMenu({
+      x: Math.min(event.clientX, window.innerWidth - 312),
+      y: Math.min(event.clientY, window.innerHeight - 86),
+    })
+  }
+
   function handleShowImagePlayerPanel() {
     setTrackBAudioRedirectPrompt(null)
     setVisualMediaRedirectPrompt(null)
@@ -6007,6 +6041,26 @@ function App() {
     })
   }
 
+  function handleRenamePlaylistItem(itemId: string, name: string) {
+    const trimmedName = name.trim()
+
+    if (!trimmedName) {
+      return
+    }
+
+    setPlaylistItems((current) => current.map((item) => (item.id === itemId ? { ...item, name: trimmedName } : item)))
+  }
+
+  function handleRemovePlaylistItems(itemIds: string[]) {
+    const selectedIds = new Set(itemIds)
+
+    if (selectedIds.size === 0) {
+      return
+    }
+
+    setPlaylistItems((current) => current.filter((item) => !selectedIds.has(item.id)))
+  }
+
   const handleSortPlaylistAlphabetically = useCallback(() => {
     setPlaylistItems((current) => [...current].sort(comparePlaylistItemsAlphabetically))
   }, [setPlaylistItems])
@@ -7779,6 +7833,7 @@ function App() {
                   className={`track-view-switcher-button ${visibleTrackPanel === 'video' ? 'is-active' : ''}`}
                   type="button"
                   onClick={handleShowVideoPlayerPanel}
+                  onContextMenu={handleVideoPlayerContextMenu}
                   aria-pressed={visibleTrackPanel === 'video'}
                   title="Exibir Video Player"
                 >
@@ -7872,6 +7927,8 @@ function App() {
           preferredSavePlaylistName={saveTarget?.playlistName ?? null}
           onPlayAnnouncement={handlePlayAnnouncement}
           onNotesChange={handlePlaylistItemNotesChange}
+          onRenamePlaylistItem={handleRenamePlaylistItem}
+          onRemovePlaylistItems={handleRemovePlaylistItems}
           onReorderItems={handleReorderItems}
           onSortAlphabetically={handleSortPlaylistAlphabetically}
           onSortByInclusion={handleSortPlaylistByInclusion}
@@ -7942,9 +7999,10 @@ function App() {
                 <input
                   type="range"
                   min="0"
-                  max="100"
-                  value={Math.round(privatePreviewPlayer.volume * 100)}
-                  onChange={(event) => handlePrivatePreviewVolumeChange(Number(event.target.value) / 100)}
+                  max="1000"
+                  step="1"
+                  value={Math.round(privatePreviewPlayer.volume * 1000)}
+                  onChange={(event) => handlePrivatePreviewVolumeChange(Number(event.target.value) / 1000)}
                   onWheel={handlePrivatePreviewVolumeWheel}
                   onMouseDown={(event) => {
                     if (event.button !== 1) {
@@ -8401,11 +8459,7 @@ function App() {
                         <input
                           type="checkbox"
                           checked={isCurrentProjectorBlackoutRemoved}
-                          onChange={(event) => {
-                            const nextChecked = event.target.checked
-                            setIsCurrentProjectorBlackoutRemoved(nextChecked)
-                            void window.playerDesktop.setIdleProjectionSuppressed(nextChecked)
-                          }}
+                          onChange={(event) => handleCurrentProjectorBlackoutRemovalChange(event.target.checked)}
                         />
                         <span className="app-midi-switch-track" aria-hidden="true">
                           <span className="app-midi-switch-thumb" />
@@ -8981,7 +9035,7 @@ function App() {
           </div>
         ) : null}
 
-        {trackBAudioRedirectPrompt ? (
+         {trackBAudioRedirectPrompt ? (
           <div className="track-dialog-backdrop" role="presentation">
             <div className="track-dialog app-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="track-b-audio-redirect-title">
               <div className="track-dialog-header">
@@ -9005,9 +9059,33 @@ function App() {
               </div>
             </div>
           </div>
-        ) : null}
+         ) : null}
 
-        {isSystemLocked ? (
+         {typeof document !== 'undefined' && videoPlayerContextMenu
+           ? createPortal(
+               <div
+                 className="video-player-context-menu"
+                 style={{ left: videoPlayerContextMenu.x, top: videoPlayerContextMenu.y }}
+                 role="menu"
+                 aria-label="Opções do Video Player"
+               >
+                <label className="app-settings-switch app-midi-switch video-player-context-switch">
+                  <span>Pano Preto</span>
+                  <input
+                    type="checkbox"
+                    checked={isCurrentProjectorBlackoutRemoved}
+                    onChange={(event) => handleCurrentProjectorBlackoutRemovalChange(event.target.checked)}
+                  />
+                  <span className="app-midi-switch-track" aria-hidden="true">
+                    <span className="app-midi-switch-thumb" />
+                  </span>
+                </label>
+               </div>,
+               document.body,
+             )
+           : null}
+
+         {isSystemLocked ? (
           <div className="app-lock-screen" role="dialog" aria-modal="true" aria-labelledby="app-lock-screen-title">
             <div className="app-lock-screen-shell" onMouseDown={(event) => event.stopPropagation()}>
               <button

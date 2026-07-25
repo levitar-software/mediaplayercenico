@@ -109,18 +109,12 @@
       }
 
       .status-field {
-        min-height: 42px;
-        padding: 0 16px;
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        background: rgba(255, 255, 255, 0.96);
         color: var(--muted);
         display: grid;
         place-items: center;
         text-align: center;
         font-size: 0.95rem;
         font-weight: 500;
-        box-shadow: 0 8px 24px rgba(138, 46, 8, 0.06);
       }
 
       .auth-input {
@@ -357,11 +351,11 @@
       <h1 class="splash-title">Media Player Show v1.4 Beta</h1>
 
       <section class="loading-panel" aria-label="Carregamento do aplicativo">
-        <div id="status" class="status-field">Iniciando a interface...</div>
         <div class="progress-button" aria-hidden="true">
           <div id="progress-fill" class="progress-track"></div>
           <div id="progress-label" class="progress-label">Carregando</div>
         </div>
+        <div id="status" class="status-field">Iniciando a interface...</div>
         <div class="progress-meta">
           <span>Media Player Show</span>
           <span id="elapsed-time">0,0s</span>

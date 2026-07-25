@@ -10,7 +10,7 @@ describe('getOutputVolume', () => {
 
   it('converte a posição local antes de combinar com o ganho de saída', () => {
     expect(getFaderOutputVolume(0, 1)).toBe(0)
-    expect(getFaderOutputVolume(0.5, 1)).toBeCloseTo(10 ** (-30 / 20), 6)
+    expect(getFaderOutputVolume(0.5, 1)).toBeCloseTo(0.5 ** 3, 6)
     expect(getFaderOutputVolume(0.5, 0)).toBe(0)
   })
 

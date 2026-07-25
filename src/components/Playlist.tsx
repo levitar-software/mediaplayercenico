@@ -87,6 +87,8 @@ interface PlaylistProps {
   preferredSavePlaylistName?: string | null
   onPlayAnnouncement: (announcementId: 'campainha' | 'boasvindas' | 'inicio' | 'intervalo' | 'despedida' | 'sino') => void
   onNotesChange: (itemId: string, notes: string, playlistId?: string) => void
+  onRenamePlaylistItem: (itemId: string, name: string) => void
+  onRemovePlaylistItems: (itemIds: string[]) => void
   onReorderItems: (fromItemId: string, toItemId: string, placement: 'before' | 'after') => void
   onSortAlphabetically: () => void
   onSortByInclusion: () => void
@@ -432,6 +434,19 @@ interface WebkitFileSystemDirectoryEntry extends WebkitFileSystemEntry {
   createReader: () => WebkitFileSystemDirectoryReader
 }
 
+function PlaylistSelectionActionIcon({ action }: { action: 'rename' | 'delete' }) {
+  return action === 'rename' ? (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <path d="m4 13.75 1.1-3.35L12.9 2.6a1.7 1.7 0 0 1 2.4 2.4l-7.8 7.8L4 13.75Z" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+      <path d="m11.7 3.8 2.5 2.5" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.5" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M5.5 6.25h9m-7.75 0 .55 8.25h5.4l.55-8.25M8.25 6.25V4.5h3.5v1.75" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+    </svg>
+  )
+}
+
 function normalizeSearchText(value: string) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 }
@@ -594,6 +609,8 @@ export function Playlist({
   preferredSavePlaylistName,
   onPlayAnnouncement,
   onNotesChange,
+  onRenamePlaylistItem,
+  onRemovePlaylistItems,
   onReorderItems,
   onSortAlphabetically,
   onSortByInclusion,
@@ -640,7 +657,7 @@ export function Playlist({
   const [rowContextMenu, setRowContextMenu] = useState<{ itemId: string; playlistId: string; x: number; y: number } | null>(null)
   const [playlistContextMenu, setPlaylistContextMenu] = useState<{ playlistId: string; x: number; y: number } | null>(null)
   const [isPlaylistContextSortOpen, setIsPlaylistContextSortOpen] = useState(false)
-  const [playlistNameDialog, setPlaylistNameDialog] = useState<{ mode: 'create' | 'rename'; playlistId?: string } | null>(null)
+  const [playlistNameDialog, setPlaylistNameDialog] = useState<{ mode: 'create' | 'rename' | 'rename-media'; playlistId?: string; itemId?: string } | null>(null)
   const [playlistDeleteConfirmation, setPlaylistDeleteConfirmation] = useState<{ playlistId: string } | null>(null)
   const [playlistNameDraft, setPlaylistNameDraft] = useState('')
   const [playlistNameValidationMessage, setPlaylistNameValidationMessage] = useState('')
@@ -651,6 +668,8 @@ export function Playlist({
   } | null>(null)
   const [volumePrompt, setVolumePrompt] = useState<VolumePromptState | null>(null)
   const [oppositeTrackPrompt, setOppositeTrackPrompt] = useState<OppositeTrackPromptState | null>(null)
+  const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(() => new Set())
+  const [selectionAnchorId, setSelectionAnchorId] = useState<string | null>(null)
   const previousItemsRef = useRef<{ count: number; firstItemId: string | null }>({ count: 0, firstItemId: null })
   const saveDialogInputRef = useRef<HTMLInputElement | null>(null)
   const saveMenuRef = useRef<HTMLDivElement | null>(null)
@@ -743,6 +762,37 @@ export function Playlist({
       count: items.length,
       firstItemId,
     }
+  }, [items])
+
+  useEffect(() => {
+    setSelectedItemIds(new Set())
+    setSelectionAnchorId(null)
+  }, [activePlaylistId])
+
+  useEffect(() => {
+    const itemIds = new Set(items.map((item) => item.id))
+    setSelectedItemIds((current) => {
+      const next = new Set([...current].filter((itemId) => itemIds.has(itemId)))
+      return next.size === current.size ? current : next
+    })
+    setSelectionAnchorId((current) => (current && !itemIds.has(current) ? null : current))
+  }, [items])
+
+  useEffect(() => {
+    function handleSelectAll(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null
+
+      if (!event.ctrlKey || event.key.toLowerCase() !== 'a' || target?.closest('input, textarea, select, [contenteditable="true"]')) {
+        return
+      }
+
+      event.preventDefault()
+      setSelectedItemIds(new Set(items.map((item) => item.id)))
+      setSelectionAnchorId(items[0]?.id ?? null)
+    }
+
+    window.addEventListener('keydown', handleSelectAll)
+    return () => window.removeEventListener('keydown', handleSelectAll)
   }, [items])
 
   useEffect(() => {
@@ -1948,6 +1998,67 @@ export function Playlist({
     setIsRefreshSummaryOpen(true)
   }
 
+  function handlePlaylistItemSelection(event: ReactMouseEvent<HTMLLIElement>, itemId: string, isFromAnotherPlaylist: boolean) {
+    if (isFromAnotherPlaylist || (event.target as HTMLElement).closest('button, input, a, select, textarea')) {
+      return
+    }
+
+    if (event.shiftKey && selectionAnchorId) {
+      const anchorIndex = items.findIndex((item) => item.id === selectionAnchorId)
+      const itemIndex = items.findIndex((item) => item.id === itemId)
+
+      if (anchorIndex >= 0 && itemIndex >= 0) {
+        const start = Math.min(anchorIndex, itemIndex)
+        const end = Math.max(anchorIndex, itemIndex)
+        const rangeIds = items.slice(start, end + 1).map((item) => item.id)
+        setSelectedItemIds((current) => (event.ctrlKey ? new Set([...current, ...rangeIds]) : new Set(rangeIds)))
+        return
+      }
+    }
+
+    if (event.ctrlKey) {
+      setSelectedItemIds((current) => {
+        const next = new Set(current)
+
+        if (next.has(itemId)) {
+          next.delete(itemId)
+        } else {
+          next.add(itemId)
+        }
+
+        return next
+      })
+      setSelectionAnchorId(itemId)
+      return
+    }
+
+    setSelectedItemIds(new Set([itemId]))
+    setSelectionAnchorId(itemId)
+  }
+
+  function openSelectedItemRenameDialog() {
+    const [itemId] = selectedItemIds
+    const item = items.find((candidate) => candidate.id === itemId)
+
+    if (!item) {
+      return
+    }
+
+    setPlaylistNameDraft(item.name)
+    setPlaylistNameValidationMessage('')
+    setPlaylistNameDialog({ mode: 'rename-media', itemId })
+  }
+
+  function removeSelectedPlaylistItems() {
+    if (selectedItemIds.size === 0) {
+      return
+    }
+
+    onRemovePlaylistItems([...selectedItemIds])
+    setSelectedItemIds(new Set())
+    setSelectionAnchorId(null)
+  }
+
   function handleSaveDialogKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Enter') {
       event.preventDefault()
@@ -2015,8 +2126,8 @@ export function Playlist({
 
     const trimmedName = playlistNameDraft.trim()
 
-    if (!isValidPlaylistName(trimmedName)) {
-      setPlaylistNameValidationMessage('Digite um nome válido para a playlist.')
+    if (!trimmedName || (playlistNameDialog.mode !== 'rename-media' && !isValidPlaylistName(trimmedName))) {
+      setPlaylistNameValidationMessage(playlistNameDialog.mode === 'rename-media' ? 'Digite um nome válido para a mídia.' : 'Digite um nome válido para a playlist.')
       return
     }
 
@@ -2024,6 +2135,8 @@ export function Playlist({
       onCreatePlaylist(trimmedName)
     } else if (playlistNameDialog.playlistId) {
       onRenamePlaylist(playlistNameDialog.playlistId, trimmedName)
+    } else if (playlistNameDialog.itemId) {
+      onRenamePlaylistItem(playlistNameDialog.itemId, trimmedName)
     }
 
     closePlaylistNameDialog()
@@ -2562,6 +2675,28 @@ export function Playlist({
         <div className="playlist-header-controls">
           <div className="playlist-actions" />
           <div className="playlist-tools">
+            {selectedItemIds.size === 1 ? (
+              <button
+                className="playlist-selection-action"
+                type="button"
+                onClick={openSelectedItemRenameDialog}
+                title="Renomear mídia selecionada"
+                aria-label="Renomear mídia"
+              >
+                <PlaylistSelectionActionIcon action="rename" />
+              </button>
+            ) : null}
+            {selectedItemIds.size > 0 ? (
+              <button
+                className="playlist-selection-action is-danger"
+                type="button"
+                onClick={removeSelectedPlaylistItems}
+                title={`Deletar ${selectedItemIds.size === 1 ? 'mídia selecionada' : `${selectedItemIds.size} mídias selecionadas`} da playlist`}
+                aria-label="Deletar mídia"
+              >
+                <PlaylistSelectionActionIcon action="delete" />
+              </button>
+            ) : null}
             <button
               className="playlist-refresh-button"
               type="button"
@@ -2659,6 +2794,7 @@ export function Playlist({
                   isAssignedToVideoPlayer ? 'is-assigned-to-track is-assigned-to-video-player' : '',
                   isAssignedToImagePlayer ? 'is-assigned-to-track is-assigned-to-image-player' : '',
                   assignedSoundEffectCardIndex >= 0 ? 'is-assigned-to-track is-assigned-to-sound-effect' : '',
+                  selectedItemIds.has(item.id) && !isFromAnotherPlaylist ? 'is-selected' : '',
                   draggedItemId === item.id ? 'is-dragging' : '',
                   rowContextMenu?.itemId === item.id && rowContextMenu.playlistId === playlistId ? 'is-context-selected' : '',
                   dragIndicator?.itemId === item.id && dragIndicator.placement === 'before' ? 'drop-before' : '',
@@ -2670,6 +2806,7 @@ export function Playlist({
                 onDragStart={(event) => handleDragStart(event, item.id)}
                 onDragEnd={handleDragEnd}
                 onDragOver={(event) => handleRowDragOver(event, item.id)}
+                onClick={(event) => handlePlaylistItemSelection(event, item.id, isFromAnotherPlaylist)}
                 onContextMenu={(event) => handleRowContextMenu(event, item.id, playlistId)}
                 onDragLeave={() => {
                   if (dragIndicator?.itemId === item.id) {
@@ -2795,14 +2932,14 @@ export function Playlist({
             onClick={(event) => event.stopPropagation()}
           >
             <div className="playlist-dialog-header">
-              <span className="playlist-dialog-eyebrow">Playlists</span>
+              <span className="playlist-dialog-eyebrow">{playlistNameDialog.mode === 'rename-media' ? 'Mídia' : 'Playlists'}</span>
               <h2 id="playlist-name-dialog-title" className="playlist-dialog-title">
-                {playlistNameDialog.mode === 'create' ? 'Nova Playlist' : 'Renomear Playlist'}
+                {playlistNameDialog.mode === 'create' ? 'Nova Playlist' : playlistNameDialog.mode === 'rename-media' ? 'Renomear Mídia' : 'Renomear Playlist'}
               </h2>
             </div>
 
             <label className="playlist-dialog-field">
-              <span className="playlist-dialog-label">Nome da playlist</span>
+              <span className="playlist-dialog-label">{playlistNameDialog.mode === 'rename-media' ? 'Nome da mídia' : 'Nome da playlist'}</span>
               <input
                 ref={playlistNameDialogInputRef}
                 className="playlist-dialog-input"

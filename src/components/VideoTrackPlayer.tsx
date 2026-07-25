@@ -1392,7 +1392,7 @@ export const VideoTrackPlayer = forwardRef<TrackPlayerHandle, VideoTrackPlayerPr
 
   function handleVolumeChange(event: ChangeEvent<HTMLInputElement>) {
     cancelFadeAnimation()
-    const nextVolume = Number(event.target.value) / 100
+    const nextVolume = Number(event.target.value) / 1000
 
     currentVolumeRef.current = nextVolume
     if (nextVolume > 0.0001) {
@@ -2558,8 +2558,9 @@ export const VideoTrackPlayer = forwardRef<TrackPlayerHandle, VideoTrackPlayerPr
                       id={`video-volume-${track.trackId}`}
                       type="range"
                       min="0"
-                      max="100"
-                      value={Math.round(track.volume * 100)}
+                      max="1000"
+                      step="1"
+                      value={Math.round(track.volume * 1000)}
                       onChange={handleVolumeChange}
                       onWheel={handleVolumeWheel}
                       onMouseDown={handleVolumeMiddleMouseDown}
@@ -2586,7 +2587,7 @@ export const VideoTrackPlayer = forwardRef<TrackPlayerHandle, VideoTrackPlayerPr
                 <button className="track-context-item" type="button" onClick={() => handleQuickFade(3)} role="menuitem">
                   Fade Rápido
                 </button>
-                <button className="track-context-item" type="button" onClick={() => handleQuickFade(10)} role="menuitem">
+                <button className="track-context-item" type="button" onClick={() => handleQuickFade(15)} role="menuitem">
                   Fade Longo
                 </button>
                 <button className="track-context-item" type="button" onClick={handleOpenFadeDialog} role="menuitem">

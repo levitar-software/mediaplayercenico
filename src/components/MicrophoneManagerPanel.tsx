@@ -603,7 +603,7 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
   }
 
   function handleVolumeChange(deviceId: string, event: ChangeEvent<HTMLInputElement>) {
-    const nextVolume = Number(event.target.value) / 100
+    const nextVolume = Number(event.target.value) / 1000
     updateChannel(deviceId, (channel) => ({
       ...channel,
       volume: nextVolume,
@@ -1058,8 +1058,9 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
                         <input
                           type="range"
                           min="0"
-                          max="100"
-                          value={Math.round(channel.volume * 100)}
+                          max="1000"
+                          step="1"
+                          value={Math.round(channel.volume * 1000)}
                           onChange={(event) => handleVolumeChange(channel.deviceId, event)}
                           disabled={!channel.isAvailable || !isEnabled || accessState !== 'granted'}
                           draggable={false}
