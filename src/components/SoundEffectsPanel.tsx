@@ -2,7 +2,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type ChangeEvent,
   type CSSProperties,
   type DragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -20,9 +19,7 @@ import {
 } from '../utils/faderWheel'
 import { DEFAULT_AUDIO_OUTPUT_DEVICE_ID } from '../utils/outputBusManager'
 import './SoundEffectsPanel.css'
-import comSomIcon from '../../assets/com-som.png'
 import repetirEfeitoIcon from '../../assets/repetirEfeito.png'
-import semSomIcon from '../../assets/sem-som.png'
 
 const EFFECT_CARD_MIME = 'application/x-player-sound-effect-card'
 
@@ -42,20 +39,17 @@ function MiniPlaybackGraph({ isPlaying }: MiniPlaybackGraphProps) {
 
 interface SoundEffectsPanelProps {
   buttons: SoundEffectButton[]
-  volume: number
   buttonPlaybackStates: Record<string, 'idle' | 'loading' | 'playing' | 'paused'>
   buttonPlaybackProgress: Record<string, number>
   buttonPlaybackDurations: Record<string, number>
   audioOutputDevices: AudioOutputDevice[]
   getOutputDeviceLabel: (deviceId: string) => string
-  onToggleMute: () => void
-  onToggleFade: () => void
   onToggleButtonFade: (buttonId: string) => void
   onPlayButton: (buttonId: string) => void
   onPauseButton: (buttonId: string) => void
+  onStopButton: (buttonId: string) => void
   onRestartButton: (buttonId: string, shouldPlay: boolean) => void
   onButtonProgressChange: (buttonId: string, progress: number) => void
-  onVolumeChange: (nextVolume: number) => void
   onButtonVolumeChange: (buttonId: string, nextVolume: number) => void
   onButtonRepeatAlwaysChange: (buttonId: string, repeatAlways: boolean) => void
   onButtonOutputDeviceChange: (buttonId: string, deviceId: string) => void
@@ -84,20 +78,17 @@ function getClampedMenuPosition(x: number, y: number, menuWidth: number, menuHei
 
 export function SoundEffectsPanel({
   buttons,
-  volume,
   buttonPlaybackStates,
   buttonPlaybackProgress,
   buttonPlaybackDurations,
   audioOutputDevices,
   getOutputDeviceLabel,
-  onToggleMute,
-  onToggleFade,
   onToggleButtonFade,
   onPlayButton,
   onPauseButton,
+  onStopButton,
   onRestartButton,
   onButtonProgressChange,
-  onVolumeChange,
   onButtonVolumeChange,
   onButtonRepeatAlwaysChange,
   onButtonOutputDeviceChange,
@@ -337,27 +328,6 @@ export function SoundEffectsPanel({
     }
   }
 
-  function handleVolumeSliderChange(event: ChangeEvent<HTMLInputElement>) {
-    onVolumeChange(Number(event.target.value) / 1000)
-  }
-
-  function handleMainVolumeWheel(event: ReactWheelEvent<HTMLInputElement>) {
-    if (!isFaderWheelEnabled) {
-      return
-    }
-
-    event.preventDefault()
-
-    onVolumeChange(
-      getNextFaderWheelValue({
-        currentValue: volume,
-        step: getFaderWheelStep(faderWheelSensitivity, { isFineAdjustment: event.shiftKey }),
-        deltaY: event.deltaY,
-        deltaX: event.deltaX,
-      }),
-    )
-  }
-
   function toggleButtonMute(buttonId: string, currentVolume: number) {
     if (currentVolume > 0.0001) {
       lastAudibleButtonVolumesRef.current[buttonId] = currentVolume
@@ -384,24 +354,6 @@ export function SoundEffectsPanel({
         deltaX: event.deltaX,
       }),
     )
-  }
-
-  function handleMainVolumeMiddleMouseDown(event: ReactMouseEvent<HTMLInputElement>) {
-    if (event.button !== 1) {
-      return
-    }
-
-    event.preventDefault()
-    event.stopPropagation()
-
-    if (faderMiddleClickAction === 'mute') {
-      onToggleMute()
-      return
-    }
-
-    if (faderMiddleClickAction === 'fade') {
-      onToggleFade()
-    }
   }
 
   function handleButtonVolumeMiddleMouseDown(
@@ -507,7 +459,6 @@ export function SoundEffectsPanel({
     onPlayButton(buttonId)
   }
 
-  const isVolumeOn = volume > 0.0001
   const shouldOpenEffectSubmenusToLeft = Boolean(contextMenu && contextMenu.x + 232 + 360 > window.innerWidth - 12)
   const shouldOpenEffectSubmenusUpward = Boolean(contextMenu && contextMenu.y + 420 > window.innerHeight - 12)
 
@@ -583,6 +534,19 @@ export function SoundEffectsPanel({
                       <span className={`effect-transport-icon ${isPlaying ? 'is-pause' : 'is-play'}`} aria-hidden="true" />
                     </button>
                     <button
+                      className="effect-stop-button"
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        onStopButton(button.id)
+                      }}
+                      disabled={!button.audioFile || isLoading || playbackState === 'idle'}
+                      title="Parar"
+                      aria-label={`Parar ${button.name}`}
+                    >
+                      <span className="effect-stop-icon" aria-hidden="true" />
+                    </button>
+                    <button
                       className={`effect-repeat-button ${button.repeatAlways ? 'is-active' : ''}`}
                       type="button"
                       onClick={(event) => {
@@ -638,36 +602,6 @@ export function SoundEffectsPanel({
               </div>
             )
           })}
-        </div>
-
-        <div className="volume-row effect-volume-row">
-          <button
-            className={`volume-toggle-button effect-volume-toggle ${isVolumeOn ? 'is-on' : 'is-off'}`}
-            type="button"
-            onClick={onToggleMute}
-            aria-label={isVolumeOn ? 'Desativar volume dos efeitos' : 'Ativar volume dos efeitos'}
-            title={isVolumeOn ? 'Volume On' : 'Volume Off'}
-          >
-            <img
-              className="volume-toggle-icon"
-              src={isVolumeOn ? comSomIcon : semSomIcon}
-              alt=""
-              aria-hidden="true"
-            />
-          </button>
-          <div className="volume-main">
-            <input
-              type="range"
-              min="0"
-              max="1000"
-              step="1"
-              value={Math.round(volume * 1000)}
-              onChange={handleVolumeSliderChange}
-              onWheel={handleMainVolumeWheel}
-              onMouseDown={handleMainVolumeMiddleMouseDown}
-            />
-            <span>{Math.round(volume * 100)}%</span>
-          </div>
         </div>
       </article>
 

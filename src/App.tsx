@@ -67,6 +67,7 @@ import { formatTime } from './utils/format'
 import { getFaderGain, getMasterFaderGain } from './utils/masterFaderGain'
 import { getCombinedOutputVolume, getFaderOutputVolume } from './utils/outputVolume'
 import { DEFAULT_AUDIO_OUTPUT_DEVICE_ID, OutputBusManager, OutputBusUnavailableError } from './utils/outputBusManager'
+import { filterPlaylistItemsByUniqueName } from './utils/playlistItemNames'
 import {
   DEFAULT_FADER_MIDDLE_CLICK_ACTION,
   DEFAULT_FADER_MIDDLE_CLICK_FADE_SECONDS,
@@ -1458,7 +1459,7 @@ async function restorePlaylistTabsFromPersistedState(
         name: persistedTab.name,
         color: persistedTab.color,
         saveTarget: normalizeSavePlaylistTarget(persistedTab.saveTarget),
-        items: await restorePlaylistItemsFromPersistedTab(persistedTab),
+        items: filterPlaylistItemsByUniqueName(await restorePlaylistItemsFromPersistedTab(persistedTab)),
       }
 
       completedCount += 1
@@ -4106,9 +4107,10 @@ function App() {
 
   function handleVideoPlayerContextMenu(event: ReactMouseEvent<HTMLButtonElement>) {
     event.preventDefault()
+    const rect = event.currentTarget.getBoundingClientRect()
     setVideoPlayerContextMenu({
-      x: Math.min(event.clientX, window.innerWidth - 312),
-      y: Math.min(event.clientY, window.innerHeight - 86),
+      x: Math.min(Math.max(12, rect.right - 182), window.innerWidth - 182),
+      y: Math.min(rect.bottom + 4, window.innerHeight - 62),
     })
   }
 
@@ -4414,18 +4416,6 @@ function App() {
     setSoundEffectsVolume(clampedVolume)
   }
 
-  function handleToggleSoundEffectsMute() {
-    const currentVolume = clampVolume(soundEffectsVolume)
-
-    if (currentVolume > 0.0001) {
-      soundEffectsLastAudibleVolumeRef.current = currentVolume
-      setSoundEffectsVolume(0)
-      return
-    }
-
-    setSoundEffectsVolume(Math.min(1, Math.max(0.05, soundEffectsLastAudibleVolumeRef.current || DEFAULT_EFFECTS_VOLUME)))
-  }
-
   function handleRenameSoundEffectButton(buttonId: string, nextName: string) {
     setSoundEffectButtons((current) =>
       current.map((button) =>
@@ -4503,15 +4493,6 @@ function App() {
     }
 
     volumeFadeFramesRef.current[key] = window.requestAnimationFrame(tick)
-  }
-
-  function toggleSoundEffectsFade() {
-    animateMiddleClickVolumeFade(
-      'sound-effects',
-      soundEffectsVolume,
-      soundEffectsLastAudibleVolumeRef.current,
-      handleSoundEffectsVolumeChange,
-    )
   }
 
   function toggleSoundEffectButtonFade(buttonId: string) {
@@ -6502,7 +6483,9 @@ function App() {
         return result
       }
 
-      const importedItems = assignInsertionOrderFromSequence(await createPlaylistItemsFromImportedFiles(result.items))
+      const importedItems = assignInsertionOrderFromSequence(
+        filterPlaylistItemsByUniqueName(await createPlaylistItemsFromImportedFiles(result.items)),
+      )
       const importedTracks = createTracksFromImportedPlaylist(importedItems, result.tracks)
       const importedVideoTrack =
         trackBDisplayModeRef.current === 'video' && importedTracks.B.loadedItem && isVideoPlaylistItem(importedTracks.B.loadedItem)
@@ -6702,7 +6685,10 @@ function App() {
     try {
       const persistedState = (await readPersistedPlayerState()) ?? persistedStateRef.current
       const nextItems = assignInsertionOrderFromSequence(
-        orderPlaylistItemsWithState(applyPersistedNotesToItems(await itemsLoader(), persistedState), persistedState),
+        orderPlaylistItemsWithState(
+          applyPersistedNotesToItems(filterPlaylistItemsByUniqueName(await itemsLoader()), persistedState),
+          persistedState,
+        ),
       )
 
       setPlaylistItems((current) => {
@@ -6769,7 +6755,7 @@ function App() {
     setIsLoadingLibrary(true)
 
     try {
-      const nextItems = await createPlaylistItemsFromDroppedFiles(files)
+      const nextItems = filterPlaylistItemsByUniqueName(await createPlaylistItemsFromDroppedFiles(files))
 
       if (nextItems.length === 0) {
         return
@@ -6788,7 +6774,7 @@ function App() {
     setIsLoadingLibrary(true)
 
     try {
-      const nextItems = await createPlaylistItemsFromDesktopFiles(files)
+      const nextItems = filterPlaylistItemsByUniqueName(await createPlaylistItemsFromDesktopFiles(files))
 
       if (nextItems.length === 0) {
         return
@@ -6816,9 +6802,9 @@ function App() {
         playlistItemsRef.current.length > 0
           ? Math.min(...playlistItemsRef.current.map((item) => item.insertionOrder)) - files.length
           : 0
-      const nextItems = applyPersistedNotesToItems(
-        await createPlaylistItemsFromDesktopFiles(files, nextInsertionOrderStart),
-        persistedState,
+      const nextItems = filterPlaylistItemsByUniqueName(
+        applyPersistedNotesToItems(await createPlaylistItemsFromDesktopFiles(files, nextInsertionOrderStart), persistedState),
+        playlistItemsRef.current,
       )
 
       if (nextItems.length === 0) {
@@ -6846,9 +6832,9 @@ function App() {
         playlistItemsRef.current.length > 0
           ? Math.min(...playlistItemsRef.current.map((item) => item.insertionOrder)) - droppedFiles.length
           : 0
-      const nextItems = applyPersistedNotesToItems(
-        await createPlaylistItemsFromDroppedFiles(droppedFiles, nextInsertionOrderStart),
-        persistedState,
+      const nextItems = filterPlaylistItemsByUniqueName(
+        applyPersistedNotesToItems(await createPlaylistItemsFromDroppedFiles(droppedFiles, nextInsertionOrderStart), persistedState),
+        playlistItemsRef.current,
       )
 
       if (nextItems.length === 0) {
@@ -7660,20 +7646,17 @@ function App() {
               <div className={`track-view-panel ${visibleTrackPanel === 'effects' ? 'is-visible' : 'is-hidden'}`} aria-hidden={visibleTrackPanel !== 'effects'}>
                 <SoundEffectsPanel
                   buttons={soundEffectButtons}
-                  volume={soundEffectsVolume}
                   buttonPlaybackStates={soundEffectPlaybackStates}
                   buttonPlaybackProgress={soundEffectPlaybackProgress}
                   buttonPlaybackDurations={soundEffectPlaybackDurations}
                   audioOutputDevices={audioOutputDevices}
                   getOutputDeviceLabel={getAudioOutputDeviceLabel}
-                  onToggleMute={handleToggleSoundEffectsMute}
-                  onToggleFade={toggleSoundEffectsFade}
                   onToggleButtonFade={toggleSoundEffectButtonFade}
                   onPlayButton={handlePlaySoundEffect}
                   onPauseButton={handlePauseSoundEffect}
+                  onStopButton={stopSoundEffectById}
                   onRestartButton={handleRestartSoundEffect}
                   onButtonProgressChange={handleSoundEffectProgressChange}
-                  onVolumeChange={handleSoundEffectsVolumeChange}
                   onButtonVolumeChange={handleSoundEffectButtonVolumeChange}
                   onButtonRepeatAlwaysChange={handleSoundEffectButtonRepeatAlwaysChange}
                   onButtonOutputDeviceChange={handleSoundEffectButtonOutputDeviceChange}
@@ -8439,6 +8422,21 @@ function App() {
                     <p>Controle o comportamento visual padrão das saídas secundárias e projetores ao iniciar o sistema.</p>
 
                     <div className="app-settings-field app-settings-field-compact app-toggle-field app-mouse-toggle app-video-image-toggle-single-line">
+                      <span>Pano Preto Projetor</span>
+                      <label className="app-settings-switch app-midi-switch">
+                        <input
+                          type="checkbox"
+                          checked={!isCurrentProjectorBlackoutRemoved}
+                          onChange={(event) => handleCurrentProjectorBlackoutRemovalChange(!event.target.checked)}
+                        />
+                        <span className="app-midi-switch-track" aria-hidden="true">
+                          <span className="app-midi-switch-thumb" />
+                        </span>
+                        <span className="app-midi-switch-label">{isCurrentProjectorBlackoutRemoved ? 'Desabilitado' : 'Habilitado'}</span>
+                      </label>
+                    </div>
+
+                    <div className="app-settings-field app-settings-field-compact app-toggle-field app-mouse-toggle app-video-image-toggle-single-line">
                       <span>Função Pano Preto para Projetores ao Iniciar o Sistema</span>
                       <label className="app-settings-switch app-midi-switch">
                         <input
@@ -8453,26 +8451,11 @@ function App() {
                       </label>
                     </div>
 
-                    <div className="app-settings-field app-settings-field-compact app-toggle-field app-mouse-toggle app-video-image-toggle-single-line">
-                      <span>Remover Pano Preto Atual nesta Sessão</span>
-                      <label className="app-settings-switch app-midi-switch">
-                        <input
-                          type="checkbox"
-                          checked={isCurrentProjectorBlackoutRemoved}
-                          onChange={(event) => handleCurrentProjectorBlackoutRemovalChange(event.target.checked)}
-                        />
-                        <span className="app-midi-switch-track" aria-hidden="true">
-                          <span className="app-midi-switch-thumb" />
-                        </span>
-                        <span className="app-midi-switch-label">{isCurrentProjectorBlackoutRemoved ? 'Habilitado' : 'Desabilitado'}</span>
-                      </label>
-                    </div>
-
                     <p>
                       Quando habilitado, o app abre a saída secundária já em pano preto ao iniciar. Quando desabilitado, o sistema não força essa abertura automática.
                     </p>
                     <p>
-                      A chave provisória remove o pano preto ocioso apenas enquanto este programa permanecer aberto, sem alterar a preferência padrão de inicialização.
+                      A chave provisória controla o pano preto ocioso apenas enquanto este programa permanecer aberto, sem alterar a preferência padrão de inicialização.
                     </p>
                   </div>
                 ) : activeSettingsTab === 'shortcuts' ? (
@@ -9073,8 +9056,8 @@ function App() {
                   <span>Pano Preto</span>
                   <input
                     type="checkbox"
-                    checked={isCurrentProjectorBlackoutRemoved}
-                    onChange={(event) => handleCurrentProjectorBlackoutRemovalChange(event.target.checked)}
+                    checked={!isCurrentProjectorBlackoutRemoved}
+                    onChange={(event) => handleCurrentProjectorBlackoutRemovalChange(!event.target.checked)}
                   />
                   <span className="app-midi-switch-track" aria-hidden="true">
                     <span className="app-midi-switch-thumb" />

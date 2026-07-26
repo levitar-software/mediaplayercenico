@@ -55,6 +55,13 @@ function isEndpointAvailable(endpoint: NativeCaptureEndpoint) {
   return endpoint.state === 'active'
 }
 
+function isBluetoothCaptureEndpoint(endpoint: NativeCaptureEndpoint) {
+  const normalizedLabel = normalizeDeviceLabel(endpoint.label)
+  const bluetoothIndicators = ['bluetooth', 'hands-free', 'headset', 'wireless', 'airpods', 'buds', 'earbuds']
+
+  return bluetoothIndicators.some((indicator) => normalizedLabel.includes(indicator))
+}
+
 function isStereoMixChannel(channel: Pick<MicrophoneChannel, 'label'>) {
   const normalizedLabel = channel.label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
@@ -440,7 +447,12 @@ export function MicrophoneManagerPanel({ isVisible }: MicrophoneManagerPanelProp
       )
       const inputDevicesByLabel = new Map(inputDevices.map((device) => [normalizeDeviceLabel(createDeviceLabel(device, 0)), device]))
       const endpoints = nativeEndpoints.length > 0
-        ? nativeEndpoints.filter((endpoint) => endpoint.state !== 'notPresent' && endpoint.label.trim().length > 0)
+        ? nativeEndpoints.filter(
+            (endpoint) =>
+              endpoint.state !== 'notPresent' &&
+              endpoint.label.trim().length > 0 &&
+              !(!isEndpointAvailable(endpoint) && isBluetoothCaptureEndpoint(endpoint)),
+          )
         : inputDevices.map((device, index) => ({
             id: device.deviceId,
             label: createDeviceLabel(device, index),
